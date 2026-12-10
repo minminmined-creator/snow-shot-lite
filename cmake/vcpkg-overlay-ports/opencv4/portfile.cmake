@@ -2,11 +2,10 @@ set(USE_QT_VERSION "6")
 
 if(VCPKG_TARGET_IS_WINDOWS)
     vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
-    # Snow Shot links the static Qt kit and therefore uses the static CRT even
-    # in its debug preset. OpenCV is linked into that executable directly, so
-    # the library must match the static CRT or every std::string/std::vector
-    # returned by the decoders would cross CRT heap boundaries.
-    set(VCPKG_CRT_LINKAGE static)
+    # OpenCV links into the application directly, so the CRT must match the
+    # executable's. The triplet decides: x64-windows-static carries the static
+    # runtime, the dynamic presets carry /MD. Forcing it here broke every
+    # dynamic-CRT build with duplicate stream symbols.
 endif()
 
 # fix to get version from eigen after v3.4.0
