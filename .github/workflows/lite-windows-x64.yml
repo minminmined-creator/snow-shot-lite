@@ -20,7 +20,7 @@ env:
   QT_VERSION: '6.12.0'
   RUST_VERSION: '1.97.1'
   VCPKG_BASELINE: '4497409a47f19db373a410a0efb84eca4747adbf'
-  UPSTREAM_PORTABLE_URL: 'https://github.com/mg-chao/snow-shot/releases/download/v1.8.2/snow-shot-1.8.2-windows-x64-portable.zip'
+  UPSTREAM_PORTABLE_URL: 'https://github.com/mg-chao/snow-shot/releases/download/v1.8.2_snow-shot/snow-shot-1.8.2-windows-x64-portable.zip'
 
 jobs:
   build:
@@ -176,41 +176,54 @@ jobs:
       - name: Stage portable package
         shell: pwsh
         run: |
-          $stage = 'dist/snow-shot-lite'
+          $stage  = 'dist/snow-shot-lite'
           $binDir = "$stage/bin"
           New-Item -ItemType Directory -Force $binDir | Out-Null
 
-          Copy-Item 'build/lite/snow_shot/Release/snow_shot.exe' $binDir
-          $mcp = 'build/lite/snow_shot/Release/snow-shot-mcp.exe'
-          if (Test-Path $mcp) { Copy-Item $mcp $binDir }
-          else { throw 'snow-shot-mcp.exe was not produced' }
+          # Target output directories follow the generator's layout, so resolve the
+          # binaries by name instead of hard-coding a configuration subfolder.
+          $exe = Get-ChildItem -Path 'build/lite' -Recurse -Filter 'snow_shot.exe' |
+                   Select-Object -First 1
+          if (-not $exe) { throw 'snow_shot.exe was not produced' }
+          Copy-Item $exe.FullName $binDir
+
+          $mcp = Get-ChildItem -Path 'build/lite' -Recurse -Filter 'snow-shot-mcp.exe' |
+                   Select-Object -First 1
+          if (-not $mcp) { throw 'snow-shot-mcp.exe was not produced' }
+          Copy-Item $mcp.FullName $binDir
 
           # Let windeployqt resolve the Qt runtime instead of guessing DLL names.
-          $windeployqt = Join-Path $env:CMAKE_PREFIX_PATH 'bin\windeployqt.exe'
+          $windeployqt = Join-Path $env:CMAKE_PREFIX_PATH 'bin/windeployqt.exe'
           if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
           & $windeployqt --release --no-translations --no-system-d3d-compiler `
                          --no-opengl-sw --no-quick-import --dir $binDir (Join-Path $binDir 'snow_shot.exe')
           if ($LASTEXITCODE -ne 0) { throw "windeployqt failed: $LASTEXITCODE" }
 
-          # Native media/codec DLLs come from the vcpkg dynamic triplet.
-          $vcpkgBin = 'build/lite/vcpkg_installed/x64-windows/bin'
-          if (-not (Test-Path $vcpkgBin)) { $vcpkgBin = '.tools/vcpkg/installed/dynamic/x64-windows/bin' }
-          if (Test-Path $vcpkgBin) {
-            Copy-Item (Join-Path $vcpkgBin '*.dll') $binDir -Force
-          } else {
-            throw "vcpkg dynamic binaries not found; looked in build/lite/vcpkg_installed and .tools"
-          }
+          # Native media/codec DLLs come from the dynamic triplet's installed tree.
+          $vcpkgBin = Get-ChildItem -Path 'build/lite' -Recurse -Depth 4 -Directory -Filter 'bin' |
+                        Where-Object { Test-Path (Join-Path $_.FullName 'avcodec*.dll') } |
+                        Select-Object -First 1
+          if (-not $vcpkgBin) { $vcpkgBin = Get-Item '.tools/vcpkg/installed/dynamic/x64-windows/bin' }
+          if (-not $vcpkgBin) { throw 'vcpkg dynamic binaries not found' }
+          Copy-Item (Join-Path $vcpkgBin.FullName '*.dll') $binDir -Force
 
-          # Offline OCR runtime + models and WeChat QR models ship in the official
-          # portable package; reuse that verified payload verbatim.
+          # Offline OCR runtime/models and WeChat QR models ship in the official portable
+          # package; reuse that verified payload verbatim. The archive wraps its tree in a
+          # versioned folder, so locate bin/assets instead of assuming a depth.
           Invoke-WebRequest -Uri '${{ env.UPSTREAM_PORTABLE_URL }}' -OutFile 'upstream-portable.zip'
           Expand-Archive -Path 'upstream-portable.zip' -DestinationPath 'upstream-portable' -Force
-          Copy-Item -Recurse 'upstream-portable/bin/assets' "$binDir/assets" -Force
-          if (Test-Path 'upstream-portable/bin/audios') {
-            Copy-Item -Recurse 'upstream-portable/bin/audios' "$binDir/audios" -Force
+          $assets = Get-ChildItem -Path 'upstream-portable' -Recurse -Depth 4 -Directory -Filter 'assets' |
+                      Where-Object { Test-Path (Join-Path $_.FullName 'ocr') } |
+                      Select-Object -First 1
+          if (-not $assets) { throw 'upstream portable archive has no bin/assets/ocr payload' }
+          $upstreamBin = $assets.Parent.FullName
+          Copy-Item -Recurse $assets.FullName "$binDir/assets" -Force
+          if (Test-Path (Join-Path $upstreamBin 'audios')) {
+            Copy-Item -Recurse (Join-Path $upstreamBin 'audios') "$binDir/audios" -Force
           }
-          if (Test-Path 'upstream-portable/share') {
-            Copy-Item -Recurse 'upstream-portable/share' "$stage/share" -Force
+          $upstreamShare = Join-Path ($upstreamBin | Split-Path -Parent) 'share'
+          if (Test-Path $upstreamShare) {
+            Copy-Item -Recurse $upstreamShare "$stage/share" -Force
           }
 
           # Force portable data storage next to the executable.
