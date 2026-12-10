@@ -167,7 +167,6 @@ QJsonObject summarizeSessions(QMap<QString, SessionEvidence> sessions,
         }
         const auto outcome = rotated   ? QStringLiteral("session_replaced")
                              : running ? QStringLiteral("running")
-                             : appDump ? QStringLiteral("unexpected")
                              : completed && exit.value(QStringLiteral("exit_code")).toInteger() != 0
                                  ? QStringLiteral("exited_with_error")
                              : completed                     ? QStringLiteral("expected")

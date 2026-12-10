@@ -115,7 +115,7 @@ QString normalizedPath(QString value) {
     return QDir::cleanPath(QDir::fromNativeSeparators(value)).toLower();
 }
 
-QJsonObject normalizeEvent(const QString& xml, const QString& appDirectory, bool& malformed) {
+QJsonObject normalizeEvent(const QString& xml, bool& malformed) {
     QXmlStreamReader stream(xml);
     QString provider;
     int id = 0;
