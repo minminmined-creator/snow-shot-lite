@@ -74,7 +74,7 @@ jobs:
           & "$vcpkgDir/bootstrap-vcpkg.bat" -disableMetrics
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
           & "$vcpkgDir/vcpkg.exe" version
-          $cacheDir = (Join-Path $env:GITHUB_WORKSPACE '.tools/vcpkg-cache').Replace('', '/')
+          $cacheDir = "$($env:GITHUB_WORKSPACE)/.tools/vcpkg-cache"
           "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VCPKG_DEFAULT_BINARY_CACHE=" + (Join-Path $env:GITHUB_WORKSPACE ".tools/vcpkg-cache") | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           New-Item -ItemType Directory -Force .tools/vcpkg-cache | Out-Null
