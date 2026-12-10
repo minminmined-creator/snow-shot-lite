@@ -30,26 +30,19 @@ jobs:
       - name: Free disk space
         shell: pwsh
         run: |
+          # Only reclaim the largest removable payloads; the full sweep cost six minutes
+          # per run and the runner has enough headroom for a dynamic build without it.
           $targets = @(
             'C:\Program Files\Android',
-            'C:\Program Files (x86)\Android',
-            'C:\Android',
             "$env:USERPROFILE\.android",
             'C:\Program Files\Google',
-            'C:\Program Files (x86)\Google',
-            "$env:ProgramData\Google",
-            'C:\Program Files\Microsoft SDKs\Azure',
-            "$env:AGENT_TOOLSDIRECTORY\Ruby",
-            "$env:AGENT_TOOLSDIRECTORY\PyPy",
-            "$env:AGENT_TOOLSDIRECTORY\Java",
-            'C:\hostedtoolcache\windows\Java_Adopt_jdk',
             'C:\Program Files\dotnet\sdk',
-            'C:\Program Files\Microsoft\jdk-*'
+            "$env:AGENT_TOOLSDIRECTORY\Java"
           )
           foreach ($p in $targets) {
             if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue }
           }
-          Get-PSDrive C | Select-Object Used,Free
+          Get-PSDrive C | Select-Object Used, Free
 
       - uses: actions/checkout@v4
         with:
@@ -81,7 +74,8 @@ jobs:
           & "$vcpkgDir/bootstrap-vcpkg.bat" -disableMetrics
           if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
           & "$vcpkgDir/vcpkg.exe" version
-          "VCPKG_BINARY_SOURCES=clear;x-gha,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $cacheDir = (Join-Path $env:GITHUB_WORKSPACE '.tools/vcpkg-cache').Replace('', '/')
+          "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VCPKG_DEFAULT_BINARY_CACHE=" + (Join-Path $env:GITHUB_WORKSPACE ".tools/vcpkg-cache") | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           New-Item -ItemType Directory -Force .tools/vcpkg-cache | Out-Null
 
@@ -155,8 +149,10 @@ jobs:
           $qt6Config = Get-ChildItem -Path $qtRoot -Recurse -Depth 5 -Filter 'Qt6Config.cmake' |
                         Select-Object -First 1
           if (-not $qt6Config) { throw 'Qt6Config.cmake not found after extraction' }
-          $qt6Dir = $qt6Config.Directory.FullName
-          $prefix = Split-Path (Split-Path $qt6Dir -Parent) -Parent
+          # CMake re-parses these as part of a semicolon list, so a literal backslash
+          # turns into an invalid escape such as '\Q'. Publish forward slashes only.
+          $qt6Dir = $qt6Config.Directory.FullName.Replace('\', '/')
+          $prefix = (Split-Path (Split-Path $qt6Dir -Parent) -Parent).Replace('\', '/')
           Write-Host "Qt6 config: $qt6Dir"
           Write-Host "Qt prefix : $prefix"
           "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
