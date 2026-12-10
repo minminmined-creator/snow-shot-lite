@@ -61,7 +61,6 @@ function(snow_shot_add_ocr_runtime_tests)
             bcrypt
             ntdll
         )
-        target_compile_definitions(snow-shot-ocr-recognition-service-tests PRIVATE
         add_test(NAME snow-shot-ocr-crash-tests COMMAND snow-shot-ocr-recognition-service-tests --native-crash)
         set_tests_properties(snow-shot-ocr-crash-tests PROPERTIES TIMEOUT 60 LABELS "unit;windows")
     endif()
