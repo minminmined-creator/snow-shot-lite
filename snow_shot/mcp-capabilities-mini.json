@@ -38,7 +38,7 @@
       ]
     },
     "application": {
-      "scope": "Settings, history, storage, permissions, updates and templates",
+      "scope": "Settings, history, storage, permissions and templates",
       "tools": [
         "snow_shot_app_status",
         "snow_shot_app_displays",
@@ -58,8 +58,6 @@
         "snow_shot_storage_cleanup",
         "snow_shot_permissions_get",
         "snow_shot_permissions_request",
-        "snow_shot_updates_status",
-        "snow_shot_updates_action",
         "snow_shot_templates_list",
         "snow_shot_templates_update"
       ]
