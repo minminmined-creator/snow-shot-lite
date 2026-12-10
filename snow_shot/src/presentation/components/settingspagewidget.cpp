@@ -1759,9 +1759,6 @@ void SettingsPageWidget::changeEvent(QEvent* event) {
 
 void SettingsPageWidget::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
-#if !SNOW_SHOT_EDITION_MINI
-    emit m_impl->runtimeSession.cloudSettingsSyncCheckRequested();
-#endif
     m_impl->runtimeSession.refreshPlatformSettings();
     m_impl->observePermissionPage(true);
     m_impl->requestVisibleSectionSync();

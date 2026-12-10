@@ -226,8 +226,6 @@ class ApplicationController::Impl {
         QObject::connect(&systemTray,
                          &presentation::SystemTrayController::openFunctionSettingsRequested, &q,
                          [this]() { ensureMainWindow().showScreenshotSettings(); });
-        QObject::connect(&systemTray, &presentation::SystemTrayController::openAboutRequested, &q,
-                         [this]() { ensureMainWindow().showAbout(); });
         QObject::connect(
             &systemTray, &presentation::SystemTrayController::openRecordingFileRequested, &q,
             [](const QString& path) {
