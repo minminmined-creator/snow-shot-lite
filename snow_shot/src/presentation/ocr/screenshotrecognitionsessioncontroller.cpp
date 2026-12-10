@@ -479,65 +479,19 @@ void ScreenshotRecognitionSessionController::setProviders(
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION ||                    \
     SNOW_SHOT_ENABLE_IMAGE_CONVERSION
         connect(tableRecognition, &SnowShotApiClient::chatModelsChanged, this, [this] {
-            if (!m_recognitionModelsError.isEmpty() && m_tableRecognition &&
-                m_tableRecognition->hasBuiltInModels(
-                    snow_shot::presentation::LanguageManager::instance().currentLocale().name()))
-                m_recognitionModelsError.clear();
+            if (m_tableRecognition) {
+                const auto& models = m_tableRecognition->cachedChatModels();
+                const bool anyVision =
+                    std::any_of(models.cbegin(), models.cend(),
+                                [](const auto& entry) { return entry.supportsVision; });
+                if (!m_recognitionModelsError.isEmpty() && anyVision)
+                    m_recognitionModelsError.clear();
+            }
             if (migrateRecognitionModelPreferences())
                 updateRecognitionModels();
         });
 #endif
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION
-        connect(tableRecognition, &SnowShotApiClient::baseUrlChanged, this, [this] {
-            const bool affected =
-                m_active && (m_mode == Mode::Table || m_mode == Mode::Latex) &&
-                !recognitionModelSelection(m_mode).startsWith(QStringLiteral("custom:"));
-            if (affected) {
-                cancelModelRecognition(m_mode);
-                m_recognitionEffectiveModel.clear();
-                if (!notify(&ScreenshotRecognitionSessionController::clearContent, false))
-                    return;
-#if SNOW_SHOT_ENABLE_TABLE_RECOGNITION
-                m_tableSession.reset();
-#endif
-            }
-            if (m_recognitionModelsToken)
-                m_tableRecognition->cancel(m_recognitionModelsToken);
-            m_recognitionModelsToken = 0;
-            m_recognitionModelsLoading = false;
-            ++m_recognitionModelsGeneration;
-#if SNOW_SHOT_ENABLE_TABLE_RECOGNITION
-            for (auto it = m_tableEntries.begin(); it != m_tableEntries.end();) {
-                if (it->model.startsWith(QStringLiteral("custom:"))) {
-                    ++it;
-                    continue;
-                }
-                m_tableCache.remove(it.key());
-                m_tableResults.remove(it.key());
-                m_tableEntryTargets.remove(it.key());
-                it = m_tableEntries.erase(it);
-            }
-#endif
-#if SNOW_SHOT_ENABLE_LATEX_RECOGNITION
-            for (auto it = m_latexEntries.begin(); it != m_latexEntries.end();) {
-                if (it->model.startsWith(QStringLiteral("custom:"))) {
-                    ++it;
-                    continue;
-                }
-                m_latexCache.remove(it.key());
-                m_latexResults.remove(it.key());
-                m_latexEntryTargets.remove(it.key());
-                it = m_latexEntries.erase(it);
-            }
-#endif
-            if (affected)
-                if (!notify(&ScreenshotRecognitionSessionController::failModelRecognition,
-                            tr("Recognition service changed. Retry to use the updated settings")))
-                    return;
-            if (!updateRecognitionModels())
-                return;
-            notify(&ScreenshotRecognitionSessionController::recognitionResultsChanged);
-        });
         connect(
             tableRecognition, &SnowShotApiClient::customModelInvalidated, this,
             [this](const QString& model, bool, bool vision) {
@@ -1158,10 +1112,7 @@ bool ScreenshotRecognitionSessionController::updateRecognitionModels() const {
 
 bool ScreenshotRecognitionSessionController::recognitionModelAvailable(const QString& model) const {
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION
-    return m_tableRecognition &&
-           (model.startsWith(QStringLiteral("custom:")) ||
-            m_tableRecognition->hasBuiltInModels(
-                snow_shot::presentation::LanguageManager::instance().currentLocale().name())) &&
+    return m_tableRecognition && model.startsWith(QStringLiteral("custom:")) &&
            std::any_of(m_tableRecognition->cachedChatModels().cbegin(),
                        m_tableRecognition->cachedChatModels().cend(), [&model](const auto& item) {
                            return item.id == model && item.supportsVision;
@@ -1205,6 +1156,7 @@ bool ScreenshotRecognitionSessionController::migrateRecognitionModelPreferences(
 }
 
 void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh) {
+    Q_UNUSED(refresh)
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION ||                    \
     SNOW_SHOT_ENABLE_IMAGE_CONVERSION
     if (!m_active || !m_tableRecognition || m_recognitionModelsToken) {
@@ -1217,11 +1169,8 @@ void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh)
     if (!updateRecognitionModels())
         return;
     const quint64 generation = ++m_recognitionModelsGeneration;
-    const QString locale =
-        snow_shot::presentation::LanguageManager::instance().currentLocale().name();
     m_recognitionModelsToken = m_tableRecognition->ensureChatModels(
-        locale, this,
-        [this, generation](SnowShotChatModelsResult result) {
+        this, [this, generation](SnowShotChatModelsResult result) {
             if (generation != m_recognitionModelsGeneration || !m_active)
                 return;
             m_recognitionModelsToken = 0;
@@ -1230,11 +1179,8 @@ void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh)
                 return;
             if (generation != m_recognitionModelsGeneration || !m_active || !m_tableRecognition)
                 return;
-            if (!result.error.isEmpty() ||
-                !m_tableRecognition->hasBuiltInModels(
-                    snow_shot::presentation::LanguageManager::instance().currentLocale().name())) {
+            if (!result.error.isEmpty())
                 m_recognitionModelsError = tr("Unable to load Snow Shot vision models");
-            }
             if (!updateRecognitionModels())
                 return;
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION
@@ -1244,17 +1190,13 @@ void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh)
 #endif
             if (!updateBusyState())
                 return;
-        },
-        refresh ? SnowShotApiClient::ChatModelsCachePolicy::Refresh
-                : SnowShotApiClient::ChatModelsCachePolicy::UseCached);
+        });
     if (!m_recognitionModelsToken) {
         m_recognitionModelsLoading = false;
         m_recognitionModelsError = tr("Unable to load Snow Shot vision models");
         if (!updateRecognitionModels())
             return;
     }
-#else
-    Q_UNUSED(refresh)
 #endif
 }
 
@@ -1432,10 +1374,7 @@ void ScreenshotRecognitionSessionController::activateModelResult() {
     if (!m_active)
         return;
     const bool unresolvedDefault =
-        recognitionModelSelection(m_mode) == screenshotDefaultVisionRecognitionModelId() &&
-        (!m_tableRecognition ||
-         !m_tableRecognition->hasBuiltInModels(
-             snow_shot::presentation::LanguageManager::instance().currentLocale().name()));
+        recognitionModelSelection(m_mode) == screenshotDefaultVisionRecognitionModelId();
     const QString model = unresolvedDefault ? QString{} : resolvedRecognitionModel(m_mode);
     if (model.isEmpty()) {
         if (m_recognitionModelsLoading) {
@@ -4937,7 +4876,8 @@ void ScreenshotRecognitionSessionController::startTableRecognition() {
             m_tableRequestToken = 0;
         handleTableOutput(generation, key, std::move(result));
     };
-    m_tableRequestToken = m_tableRecognition->extractTable(m_target.image, this, completion);
+    m_tableRequestToken =
+        m_tableRecognition->extractTableVision(m_target.image, model, this, completion);
     if (*callbackCompleted)
         m_tableRequestToken = 0;
     if (!updateBusyState())
@@ -4981,11 +4921,9 @@ void ScreenshotRecognitionSessionController::startLatexRecognition() {
             m_latexRequestToken = 0;
         handleLatexOutput(generation, key, std::move(result));
     };
-    if (model != screenshotDedicatedRecognitionModelId()) {
-        m_latexStream = std::make_shared<LatexStreamState>();
-        m_latexStream->key = key;
-        m_latexStream->generation = generation;
-    }
+    m_latexStream = std::make_shared<LatexStreamState>();
+    m_latexStream->key = key;
+    m_latexStream->generation = generation;
     const auto acceptsProgress = [this, generation, key] {
         return m_latexStream && generation == m_latexGeneration &&
                key == recognitionCacheKey(Mode::Latex) && m_active && m_mode == Mode::Latex;
@@ -5004,10 +4942,8 @@ void ScreenshotRecognitionSessionController::startLatexRecognition() {
         if (auto* view = content())
             view->setModelThinking(active);
     };
-    const auto token = model == screenshotDedicatedRecognitionModelId()
-                           ? m_tableRecognition->extractLatex(m_target.image, this, completion)
-                           : m_tableRecognition->extractLatexVision(m_target.image, model, this,
-                                                                    completion, delta, reasoning);
+    const auto token = m_tableRecognition->extractLatexVision(
+        m_target.image, model, this, completion, delta, reasoning);
     if (!lifetime)
         return;
     m_latexRequestToken = token;
