@@ -1,15 +1,11 @@
 #include "snow_shot/presentation/screenshotimageconversioncontroller.h"
 
-#include "snow_shot/presentation/languagemanager.h"
 #include "snow_shot/storage/settingsadapters.h"
 
 #include <algorithm>
 #include <utility>
 
 namespace {
-QString currentLocale() {
-    return snow_shot::presentation::LanguageManager::instance().currentLocale().name();
-}
 using Settings = snow_shot::storage::ScreenshotImageConversionSettings;
 } // namespace
 
@@ -312,8 +308,7 @@ void ScreenshotImageConversionController::start(bool refreshModels) {
     }
     const quint64 generation = m_generation;
     const auto token = m_api->ensureChatModels(
-        currentLocale(), this,
-        [this, generation](SnowShotChatModelsResult result) {
+        this, [this, generation](SnowShotChatModelsResult result) {
             if (generation != m_generation || !m_active) {
                 return;
             }
@@ -323,9 +318,7 @@ void ScreenshotImageConversionController::start(bool refreshModels) {
                 return;
             }
             startWithModels(result.models);
-        },
-        refreshModels ? SnowShotApiClient::ChatModelsCachePolicy::Refresh
-                      : SnowShotApiClient::ChatModelsCachePolicy::UseCached);
+        });
     if (!lifetime || generation != m_generation)
         return;
     m_modelsToken = token;
@@ -382,13 +375,11 @@ void ScreenshotImageConversionController::startWithModels(
             if (!result.succeeded()) {
                 if (result.code == QStringLiteral("model_not_found") && m_api != nullptr) {
                     m_modelsToken = m_api->ensureChatModels(
-                        currentLocale(), this,
-                        [this, generation](SnowShotChatModelsResult) {
+                        this, [this, generation](SnowShotChatModelsResult) {
                             if (generation == m_generation) {
                                 m_modelsToken = 0;
                             }
-                        },
-                        SnowShotApiClient::ChatModelsCachePolicy::Refresh);
+                        });
                 }
                 fail(result.error.isEmpty() ? tr("Image conversion failed") : result.error);
                 return;
