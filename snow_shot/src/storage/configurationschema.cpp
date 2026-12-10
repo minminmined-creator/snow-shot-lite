@@ -493,15 +493,9 @@ constexpr SchemaString kSchemaStrings8[] = {u"smart_control", u"disabled"};
 constexpr SchemaAllowedValues kSchemaAllowed6 = {kSchemaStrings8, std::size(kSchemaStrings8)};
 constexpr SchemaString kSchemaStrings9[] = {u"images_only", u"image_files", u"disabled"};
 constexpr SchemaAllowedValues kSchemaAllowed7 = {kSchemaStrings9, std::size(kSchemaStrings9)};
-constexpr SchemaString kSchemaStrings10[] = {u"manual", u"check", u"next_launch"};
-constexpr SchemaAllowedValues kSchemaAllowed8 = {kSchemaStrings10, std::size(kSchemaStrings10)};
-constexpr SchemaString kSchemaStrings11[] = {u"manual", u"check", u"download", u"next_launch"};
-[[maybe_unused]] constexpr SchemaAllowedValues kSchemaAllowed9 = {kSchemaStrings11,
-                                                                  std::size(kSchemaStrings11)};
 constexpr SchemaString kSchemaStrings12[] = {u"none", u"system", u"manual"};
 constexpr SchemaAllowedValues kSchemaAllowed10 = {kSchemaStrings12, std::size(kSchemaStrings12)};
-constexpr SchemaString kSchemaStrings13[] = {u"extra_small", u"small", u"medium", u"russian_v5",
-                                             u"korean_v5"};
+constexpr SchemaString kSchemaStrings13[] = {u"small"};
 constexpr SchemaAllowedValues kSchemaAllowed11 = {kSchemaStrings13, std::size(kSchemaStrings13)};
 constexpr SchemaString kSchemaStrings15[] = {u"accuracy_first", u"speed_first"};
 constexpr SchemaAllowedValues kSchemaAllowed13 = {kSchemaStrings15, std::size(kSchemaStrings15)};
@@ -929,9 +923,6 @@ constexpr SchemaEntryDescriptor kEntryDescriptors[] = {
     {u"radial_menu/layout", factoryDefault(SchemaDefaultFactory::RadialMenu),
      ConfigurationValueKind::Structured},
 #if SNOW_SHOT_ENABLE_API_CONFIGURATION
-    {u"api_configuration/server_url", stringDefault({}), ConfigurationValueKind::String},
-#endif
-#if SNOW_SHOT_ENABLE_API_CONFIGURATION
     {u"api_configuration/text_translation", emptyArrayDefault(),
      ConfigurationValueKind::Structured},
 #endif
@@ -984,13 +975,6 @@ constexpr SchemaEntryDescriptor kEntryDescriptors[] = {
      ConfigurationValueKind::StringList, nullptr, &kAllowedMenuActions},
     {u"system/launch_as_administrator", booleanDefault(false), ConfigurationValueKind::Boolean},
     {u"mcp/enabled", booleanDefault(false), ConfigurationValueKind::Boolean},
-#ifdef Q_OS_MACOS
-    {u"updates/mode", stringDefault(u"next_launch"), ConfigurationValueKind::String, nullptr,
-     &kSchemaAllowed8},
-#else
-    {u"updates/mode", stringDefault(u"next_launch"), ConfigurationValueKind::String, nullptr,
-     &kSchemaAllowed9},
-#endif
     {u"network/proxy", stringDefault(u"none"), ConfigurationValueKind::String, nullptr,
      &kSchemaAllowed10},
     {u"network/http_proxy", stringDefault({}), ConfigurationValueKind::String},
@@ -2956,11 +2940,6 @@ ConfigurationNormalization ConfigurationSchema::normalize(const QString& key,
             return {};
         return {value, true, false};
     }
-#ifdef Q_OS_MACOS
-    if (key == u"updates/mode" && value.toString() == u"download") {
-        return {QStringLiteral("check"), true, true};
-    }
-#endif
     if (key == QStringLiteral("network/http_proxy")) {
         const auto normalized = normalizedHttpProxyUrl(value.toString());
         return {normalized.value_or(QString()), value.isString() && normalized.has_value(),

@@ -80,13 +80,6 @@ class InputProbe final : public QObject {
     }
 };
 
-bool keyInputAvailable() {
-    InputProbe probe;
-    QKeyEvent key(QEvent::KeyPress, Qt::Key_A, Qt::NoModifier);
-    QCoreApplication::sendEvent(&probe, &key);
-    return probe.received;
-}
-
 } // namespace
 
 // Linked only into test builds, before startup can access the user's configuration.

@@ -54,47 +54,6 @@
     },
     {
       "allowedStringValues": [],
-      "defaultJsonType": 5,
-      "defaultStringIsNull": false,
-      "defaultValue": {
-        "configurations": [],
-        "default_id": ""
-      },
-      "integerRange": null,
-      "key": "cloud_upload/configuration",
-      "maximumListItems": -1,
-      "valueKind": "Structured"
-    },
-    {
-      "allowedStringValues": [],
-      "defaultJsonType": 4,
-      "defaultStringIsNull": false,
-      "defaultValue": [
-        {
-          "portable": "Ctrl+U"
-        }
-      ],
-      "integerRange": null,
-      "key": "screenshot_shortcuts/upload_to_cloud",
-      "maximumListItems": 2,
-      "valueKind": "ShortcutList"
-    },
-    {
-      "allowedStringValues": [],
-      "defaultJsonType": 4,
-      "defaultStringIsNull": false,
-      "defaultValue": [
-        {
-          "portable": "Ctrl+U"
-        }
-      ],
-      "integerRange": null,
-      "key": "pin_to_screen_shortcuts/upload_to_cloud",
-      "maximumListItems": 2,
-      "valueKind": "ShortcutList"
-    },
-    {
-      "allowedStringValues": [],
       "defaultJsonType": 1,
       "defaultStringIsNull": false,
       "defaultValue": false,
@@ -261,16 +220,6 @@
       "key": "radial_menu/layout",
       "maximumListItems": -1,
       "valueKind": "Structured"
-    },
-    {
-      "allowedStringValues": [],
-      "defaultJsonType": 3,
-      "defaultStringIsNull": false,
-      "defaultValue": "",
-      "integerRange": null,
-      "key": "api_configuration/server_url",
-      "maximumListItems": -1,
-      "valueKind": "String"
     },
     {
       "allowedStringValues": [],
@@ -639,21 +588,6 @@
       "key": "mcp/enabled",
       "maximumListItems": -1,
       "valueKind": "Boolean"
-    },
-    {
-      "allowedStringValues": [
-        "manual",
-        "check",
-        "download",
-        "next_launch"
-      ],
-      "defaultJsonType": 3,
-      "defaultStringIsNull": false,
-      "defaultValue": "next_launch",
-      "integerRange": null,
-      "key": "updates/mode",
-      "maximumListItems": -1,
-      "valueKind": "String"
     },
     {
       "allowedStringValues": [
@@ -4422,7 +4356,6 @@
           ],
           [
             "image-editing",
-            "upload-to-cloud",
             "print",
             "quick-save",
             "save-as-file"
@@ -4476,7 +4409,6 @@
           ],
           [
             "image-editing",
-            "upload-to-cloud",
             "print",
             "quick-save",
             "save-as-file"
@@ -6339,8 +6271,7 @@
     {
       "allowedStringValues": [
         "auto_save",
-        "pin_to_screen",
-        "upload_to_cloud"
+        "pin_to_screen"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6359,11 +6290,7 @@
         "pin_to_screen.normal",
         "pin_to_screen.scrolling",
         "pin_to_screen.focused_window",
-        "pin_to_screen.current_monitor",
-        "upload_to_cloud.normal",
-        "upload_to_cloud.scrolling",
-        "upload_to_cloud.focused_window",
-        "upload_to_cloud.current_monitor"
+        "pin_to_screen.current_monitor"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6376,8 +6303,7 @@
     {
       "allowedStringValues": [
         "copy_file",
-        "pin_to_screen",
-        "upload_to_cloud"
+        "pin_to_screen"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6392,9 +6318,7 @@
         "copy_file.normal",
         "copy_file.scrolling",
         "pin_to_screen.normal",
-        "pin_to_screen.scrolling",
-        "upload_to_cloud.normal",
-        "upload_to_cloud.scrolling"
+        "pin_to_screen.scrolling"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6407,8 +6331,7 @@
     {
       "allowedStringValues": [
         "copy_to_clipboard",
-        "auto_save",
-        "upload_to_cloud"
+        "auto_save"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6423,9 +6346,7 @@
         "copy_to_clipboard.normal",
         "copy_to_clipboard.scrolling",
         "auto_save.normal",
-        "auto_save.scrolling",
-        "upload_to_cloud.normal",
-        "upload_to_cloud.scrolling"
+        "auto_save.scrolling"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6438,8 +6359,7 @@
     {
       "allowedStringValues": [
         "copy_to_clipboard",
-        "pin_to_screen",
-        "upload_to_cloud"
+        "pin_to_screen"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6454,9 +6374,7 @@
         "copy_to_clipboard.normal",
         "copy_to_clipboard.scrolling",
         "pin_to_screen.normal",
-        "pin_to_screen.scrolling",
-        "upload_to_cloud.normal",
-        "upload_to_cloud.scrolling"
+        "pin_to_screen.scrolling"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6470,8 +6388,7 @@
       "allowedStringValues": [
         "copy_to_clipboard",
         "auto_save",
-        "pin_to_screen",
-        "upload_to_cloud"
+        "pin_to_screen"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6488,9 +6405,7 @@
         "auto_save.normal",
         "auto_save.scrolling",
         "pin_to_screen.normal",
-        "pin_to_screen.scrolling",
-        "upload_to_cloud.normal",
-        "upload_to_cloud.scrolling"
+        "pin_to_screen.scrolling"
       ],
       "defaultJsonType": 4,
       "defaultStringIsNull": false,
@@ -6503,35 +6418,6 @@
     {
       "allowedStringValues": [
         "auto_save",
-        "pin_to_screen"
-      ],
-      "defaultJsonType": 4,
-      "defaultStringIsNull": false,
-      "defaultValue": [],
-      "integerRange": null,
-      "key": "export_tasks/screenshot_upload",
-      "maximumListItems": -1,
-      "valueKind": "StringList"
-    },
-    {
-      "allowedStringValues": [
-        "auto_save.normal",
-        "auto_save.scrolling",
-        "pin_to_screen.normal",
-        "pin_to_screen.scrolling"
-      ],
-      "defaultJsonType": 4,
-      "defaultStringIsNull": false,
-      "defaultValue": [],
-      "integerRange": null,
-      "key": "export_tasks/screenshot_upload_scoped",
-      "maximumListItems": -1,
-      "valueKind": "StringList"
-    },
-    {
-      "allowedStringValues": [
-        "auto_save",
-        "upload_to_cloud",
         "close"
       ],
       "defaultJsonType": 4,
@@ -6545,7 +6431,6 @@
     {
       "allowedStringValues": [
         "copy_file",
-        "upload_to_cloud",
         "close"
       ],
       "defaultJsonType": 4,
@@ -6559,7 +6444,6 @@
     {
       "allowedStringValues": [
         "copy_to_clipboard",
-        "upload_to_cloud",
         "close"
       ],
       "defaultJsonType": 4,
@@ -6574,7 +6458,6 @@
       "allowedStringValues": [
         "copy_to_clipboard",
         "auto_save",
-        "upload_to_cloud",
         "close"
       ],
       "defaultJsonType": 4,
@@ -6582,19 +6465,6 @@
       "defaultValue": [],
       "integerRange": null,
       "key": "export_tasks/pinned_airdrop",
-      "maximumListItems": -1,
-      "valueKind": "StringList"
-    },
-    {
-      "allowedStringValues": [
-        "auto_save",
-        "close"
-      ],
-      "defaultJsonType": 4,
-      "defaultStringIsNull": false,
-      "defaultValue": [],
-      "integerRange": null,
-      "key": "export_tasks/pinned_upload",
       "maximumListItems": -1,
       "valueKind": "StringList"
     },
