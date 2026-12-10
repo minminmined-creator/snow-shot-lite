@@ -195,7 +195,8 @@ jobs:
               -- /p:BuildProjectReferences=false
             throw 'build failed'
           }
-          cmake --build build/lite --config Release --target snow_shot_mcp --parallel
+          # snow_shot_mcp itself is an IMPORTED alias; the buildable target is its _build pair.
+          cmake --build build/lite --config Release --target snow_shot_mcp_build --parallel
           if ($LASTEXITCODE -ne 0) { throw 'the MCP helper failed to build' }
 
       - name: Stage portable package
