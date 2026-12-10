@@ -66,18 +66,23 @@ jobs:
       - name: Bootstrap pinned vcpkg
         shell: pwsh
         run: |
-          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git .tools/vcpkg-src
-          git -C .tools/vcpkg-src checkout ${{ env.VCPKG_BASELINE }}
-          ./.tools/vcpkg-src/bootstrap-vcpkg.bat -disableMetrics
-          New-Item -ItemType Directory -Force .tools/vcpkg | Out-Null
-          Copy-Item .tools/vcpkg-src/vcpkg.exe .tools/vcpkg/vcpkg.exe
-          Copy-Item -Recurse .tools/vcpkg-src/scripts .tools/vcpkg/scripts
-          Copy-Item -Recurse .tools/vcpkg-src/ports .tools/vcpkg/ports
-          Copy-Item .tools/vcpkg-src/.vcpkg-root .tools/vcpkg/.vcpkg-root -ErrorAction SilentlyContinue
-          ./.tools/vcpkg/vcpkg.exe version
-          # Binary caching lets repeated runs skip most port builds.
-          echo "VCPKG_BINARY_SOURCES=clear;x-gha,readwrite" >> $env:GITHUB_ENV
-          echo "VCPKG_DEFAULT_BINARY_CACHE=${{ github.workspace }}\.tools\vcpkg-cache" >> $env:GITHUB_ENV
+          # The builtin registry resolves port baselines through git, so the vcpkg
+          # tree must stay a real repository checked out at the pinned baseline.
+          $vcpkgDir = '.tools/vcpkg'
+          New-Item -ItemType Directory -Force $vcpkgDir | Out-Null
+          git -C $vcpkgDir init -q
+          git -C $vcpkgDir remote add origin https://github.com/microsoft/vcpkg.git 2>$null
+          if ($LASTEXITCODE -ne 0) { git -C $vcpkgDir remote set-url origin https://github.com/microsoft/vcpkg.git }
+          git -C $vcpkgDir fetch --depth 1 origin ${{ env.VCPKG_BASELINE }}
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the pinned vcpkg baseline' }
+          git -C $vcpkgDir checkout -q FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check out the pinned vcpkg baseline' }
+          git -C $vcpkgDir rev-parse HEAD
+          & "$vcpkgDir/bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
+          & "$vcpkgDir/vcpkg.exe" version
+          "VCPKG_BINARY_SOURCES=clear;x-gha,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VCPKG_DEFAULT_BINARY_CACHE=" + (Join-Path $env:GITHUB_WORKSPACE ".tools/vcpkg-cache") | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           New-Item -ItemType Directory -Force .tools/vcpkg-cache | Out-Null
 
       - name: Restore vcpkg binary cache
