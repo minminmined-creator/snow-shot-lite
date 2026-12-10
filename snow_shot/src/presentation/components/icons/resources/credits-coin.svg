@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="68" stroke-linejoin="round">
+  <path d="M512 512V108m-106 130 106 90 106-90"/>
+  <g transform="rotate(60 512 512)">
+    <path d="M512 512V108m-106 130 106 90 106-90"/>
+  </g>
+  <g transform="rotate(120 512 512)">
+    <path d="M512 512V108m-106 130 106 90 106-90"/>
+  </g>
+  <g transform="rotate(180 512 512)">
+    <path d="M512 512V108m-106 130 106 90 106-90"/>
+  </g>
+  <g transform="rotate(240 512 512)">
+    <path d="M512 512V108m-106 130 106 90 106-90"/>
+  </g>
+  <g transform="rotate(300 512 512)">
+    <path d="M512 512V108m-106 130 106 90 106-90"/>
+  </g>
+</svg>

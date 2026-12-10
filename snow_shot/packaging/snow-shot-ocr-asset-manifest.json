@@ -1,0 +1,174 @@
+{
+  "schema": 2,
+  "default_model": "small",
+  "runtime": {
+    "version": "1.5.8",
+    "platform": "windows-x64",
+    "archive": {
+      "name": "snow-ocr-runtime-1.5.8-windows-x64.zip",
+      "size": 11480817,
+      "sha256": "d5992bd8f6437a0fa857564480b5d02f485da379843d20c06587c710452a3a15",
+      "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/runtime/1.5.8/windows-x64/snow-ocr-runtime-1.5.8-windows-x64.zip"
+    },
+    "files": [
+      {
+        "name": "snow-ocr-process-1.5.8-windows-x64.exe",
+        "size": 20364288,
+        "sha256": "2daddb25ffc73301ba928ffc7145d9dc4d415b2db6bfa227f93192e7230849fb"
+      },
+      {
+        "name": "runtime-manifest.json",
+        "size": 292,
+        "sha256": "d099a7cdf5e0d190fc33cc1958b2ef2f5c7ed9e98ddab997618281e6f515d7f7"
+      }
+    ]
+  },
+  "models": [
+    {
+      "type": "extra_small",
+      "id": "ppocrv6-tiny-cd609a1",
+      "detector": "PP-OCRv6_det_tiny.onnx",
+      "recognizer": "PP-OCRv6_rec_tiny.onnx",
+      "dictionary": "ppocrv6_tiny_dict.txt",
+      "files": [
+        {
+          "name": "PP-OCRv6_det_tiny.onnx",
+          "size": 1829618,
+          "sha256": "f42c0fbd294d95eac1a550e131b277dac97462c8025fa4b6c3cec1b7894bd3d5",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/tiny/PP-OCRv6_det_tiny.onnx"
+        },
+        {
+          "name": "PP-OCRv6_rec_tiny.onnx",
+          "size": 4489813,
+          "sha256": "e16e242de5937ad92609223f19bc2aff3727ee40b095f996907c24749bad251b",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/tiny/PP-OCRv6_rec_tiny.onnx"
+        },
+        {
+          "name": "ppocrv6_tiny_dict.txt",
+          "size": 27156,
+          "sha256": "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/tiny/ppocrv6_tiny_dict.txt"
+        }
+      ]
+    },
+    {
+      "type": "small",
+      "id": "ppocrv6-small-463ea9f",
+      "detector": "PP-OCRv6_det_small.onnx",
+      "recognizer": "PP-OCRv6_rec_small.onnx",
+      "dictionary": "ppocrv6_dict.txt",
+      "files": [
+        {
+          "name": "PP-OCRv6_det_small.onnx",
+          "size": 9929594,
+          "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/small/PP-OCRv6_det_small.onnx"
+        },
+        {
+          "name": "PP-OCRv6_rec_small.onnx",
+          "size": 21234383,
+          "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/small/PP-OCRv6_rec_small.onnx"
+        },
+        {
+          "name": "ppocrv6_dict.txt",
+          "size": 74947,
+          "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/small/ppocrv6_dict.txt"
+        }
+      ]
+    },
+    {
+      "type": "medium",
+      "id": "ppocrv6-medium-f5063c6",
+      "detector": "PP-OCRv6_det_medium.onnx",
+      "recognizer": "PP-OCRv6_rec_medium.onnx",
+      "dictionary": "ppocrv6_dict.txt",
+      "files": [
+        {
+          "name": "PP-OCRv6_det_medium.onnx",
+          "size": 62119454,
+          "sha256": "92078b7355007ccfffcd4c8cd441a3afd4538904d06881b29a155e1e679907c2",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/medium/PP-OCRv6_det_medium.onnx"
+        },
+        {
+          "name": "PP-OCRv6_rec_medium.onnx",
+          "size": 76629984,
+          "sha256": "eef444829dbbe18d7fea59a3f6eb75647518d2b3a9568d27c92e42940204894b",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/medium/PP-OCRv6_rec_medium.onnx"
+        },
+        {
+          "name": "ppocrv6_dict.txt",
+          "size": 74947,
+          "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/medium/ppocrv6_dict.txt"
+        }
+      ]
+    },
+    {
+      "type": "russian_v5",
+      "id": "ppocrv5-eslav-bdfaaff",
+      "detector": "PP-OCRv6_det_small.onnx",
+      "recognizer": "eslav_PP-OCRv5_mobile_rec.onnx",
+      "dictionary": "ppocrv5_eslav_dict.txt",
+      "files": [
+        {
+          "name": "PP-OCRv6_det_small.onnx",
+          "size": 9929594,
+          "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/small/PP-OCRv6_det_small.onnx"
+        },
+        {
+          "name": "eslav_PP-OCRv5_mobile_rec.onnx",
+          "size": 7913866,
+          "sha256": "bdfaaffd45431bd2143557855b0a5555456af3a21a28572c6606d9108d57549e",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/00097078ded7137f71af40aa9b837c066e486ecc/PP-OCRv5/mobile/eslav_PP-OCRv5_mobile_rec.onnx"
+        },
+        {
+          "name": "ppocrv5_eslav_dict.txt",
+          "size": 1663,
+          "sha256": "3e95f1581557162870cacdba5af91a4c6be2890710d395b0c3c7578e7ee5e6eb",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/00097078ded7137f71af40aa9b837c066e486ecc/PP-OCRv5/mobile/ppocrv5_eslav_dict.txt"
+        }
+      ]
+    },
+    {
+      "type": "korean_v5",
+      "id": "ppocrv5-korean-6ec2f5c",
+      "detector": "PP-OCRv6_det_small.onnx",
+      "recognizer": "korean_PP-OCRv5_mobile_rec.onnx",
+      "dictionary": "ppocrv5_korean_dict.txt",
+      "files": [
+        {
+          "name": "PP-OCRv6_det_small.onnx",
+          "size": 9929594,
+          "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/PP-OCRv6/small/PP-OCRv6_det_small.onnx"
+        },
+        {
+          "name": "korean_PP-OCRv5_mobile_rec.onnx",
+          "size": 13490814,
+          "sha256": "6ec2f5c3cf85539ea25862ef9bd5990d92891975d1886e1632ca16f695e04c48",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/00097078ded7137f71af40aa9b837c066e486ecc/PP-OCRv5/mobile/korean_PP-OCRv5_mobile_rec.onnx"
+        },
+        {
+          "name": "ppocrv5_korean_dict.txt",
+          "size": 47451,
+          "sha256": "a88071c68c01707489baa79ebe0405b7beb5cca229f4fc94cc3ef992328802d7",
+          "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/00097078ded7137f71af40aa9b837c066e486ecc/PP-OCRv5/mobile/ppocrv5_korean_dict.txt"
+        }
+      ]
+    }
+  ],
+  "paragraph_model": {
+    "id": "line2para-1-2-956253e",
+    "files": [
+      {
+        "name": "line2para_1_2-epoch12-signed-1.625.onnx",
+        "size": 3061303,
+        "sha256": "956253efb9eefe81692b5ba88b2923f1a012427933768acd5657c509b7363ac5",
+        "url": "https://www.modelscope.cn/models/mgchao/SnowShotOCR/resolve/master/line2para/line2para_1_2-epoch12-signed-1.625.onnx?download=true"
+      }
+    ]
+  }
+}

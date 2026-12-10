@@ -1,0 +1,30 @@
+<!--
+Document silhouette adapted from Ant Design Icons outlined/file-text.svg.
+The silhouette and badge layout match the project-owned markdown.svg and html.svg.
+
+MIT License
+
+Copyright (c) 2018-present Ant UED, https://xtech.antfin.com/
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="72" stroke-linejoin="round">
+  <path d="M186 434V135a31 31 0 0 1 31-31h377l242 242v88M586 111v200a28 28 0 0 0 28 28h215M186 748v141a31 31 0 0 0 31 31h588a31 31 0 0 0 31-31V748"/>
+  <path d="M96 406h832a28 28 0 0 1 28 28v315a28 28 0 0 1-28 28H96a28 28 0 0 1-28-28V434a28 28 0 0 1 28-28ZM172 460h82c79 0 125 49 125 132s-46 132-125 132h-82Zm58 54v156h24c44 0 67-28 67-78s-23-78-67-78ZM515 455c68 0 106 47 106 137s-38 137-106 137-106-47-106-137 38-137 106-137Zm0 54c-32 0-48 27-48 83s16 83 48 83 48-27 48-83-16-83-48-83ZM862 507l-44 35c-15-22-31-31-54-31-36 0-55 29-55 81s19 81 55 81c23 0 42-11 56-33l44 32c-21 38-55 57-102 57-71 0-113-52-113-137s42-137 114-137c46 0 78 17 99 52Z" fill="currentColor" stroke="none" fill-rule="evenodd"/>
+</svg>

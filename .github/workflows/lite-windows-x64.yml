@@ -1,0 +1,175 @@
+name: Snow Shot Lite · Windows x64 Portable
+
+# Builds the slim, offline-first Snow Shot Lite portable package:
+# no updater, no account/credit system, no official cloud endpoints,
+# no S3 upload, no crash reporting. Free translation and user-supplied
+# custom AI endpoints stay intact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [lite]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.12.0'
+  RUST_VERSION: '1.97.1'
+  VCPKG_BASELINE: '4497409a47f19db373a410a0efb84eca4747adbf'
+  UPSTREAM_PORTABLE_URL: 'https://github.com/mg-chao/snow-shot/releases/download/v1.8.2/snow-shot-1.8.2-windows-x64-portable.zip'
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+    steps:
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          $targets = @(
+            'C:\Program Files\Android',
+            'C:\Program Files (x86)\Android',
+            'C:\Android',
+            "$env:USERPROFILE\.android",
+            'C:\Program Files\Google',
+            'C:\Program Files (x86)\Google',
+            "$env:ProgramData\Google",
+            'C:\Program Files\Microsoft SDKs\Azure',
+            "$env:AGENT_TOOLSDIRECTORY\Ruby",
+            "$env:AGENT_TOOLSDIRECTORY\PyPy",
+            "$env:AGENT_TOOLSDIRECTORY\Java",
+            'C:\hostedtoolcache\windows\Java_Adopt_jdk',
+            'C:\Program Files\dotnet\sdk',
+            'C:\Program Files\Microsoft\jdk-*'
+          )
+          foreach ($p in $targets) {
+            if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue }
+          }
+          Get-PSDrive C | Select-Object Used,Free
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install Rust ${{ env.RUST_VERSION }}
+        shell: pwsh
+        run: |
+          rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --no-self-update
+          rustup default ${{ env.RUST_VERSION }}
+          rustc --version
+
+      - name: Bootstrap pinned vcpkg
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git .tools/vcpkg-src
+          git -C .tools/vcpkg-src checkout ${{ env.VCPKG_BASELINE }}
+          ./.tools/vcpkg-src/bootstrap-vcpkg.bat -disableMetrics
+          New-Item -ItemType Directory -Force .tools/vcpkg | Out-Null
+          Copy-Item .tools/vcpkg-src/vcpkg.exe .tools/vcpkg/vcpkg.exe
+          Copy-Item -Recurse .tools/vcpkg-src/scripts .tools/vcpkg/scripts
+          Copy-Item -Recurse .tools/vcpkg-src/ports .tools/vcpkg/ports
+          Copy-Item .tools/vcpkg-src/.vcpkg-root .tools/vcpkg/.vcpkg-root -ErrorAction SilentlyContinue
+          ./.tools/vcpkg/vcpkg.exe version
+          # Binary caching lets repeated runs skip most port builds.
+          echo "VCPKG_BINARY_SOURCES=clear;x-gha,readwrite" >> $env:GITHUB_ENV
+          echo "VCPKG_DEFAULT_BINARY_CACHE=${{ github.workspace }}\.tools\vcpkg-cache" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force .tools/vcpkg-cache | Out-Null
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: .tools/vcpkg-cache
+          key: vcpkg-lite-dynamic-${{ env.VCPKG_BASELINE }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-overlay-ports/**', 'cmake/vcpkg-overlay-triplets/**') }}
+          restore-keys: |
+            vcpkg-lite-dynamic-${{ env.VCPKG_BASELINE }}-
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check aqtinstall
+          python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} win64_msvc2022_64 -O C:\Qt
+          $qtDir = 'C:\Qt\${{ env.QT_VERSION }}\msvc2022_64'
+          if (-not (Test-Path $qtDir)) { throw "Qt not installed at $qtDir" }
+          echo "CMAKE_PREFIX_PATH=$qtDir" >> $env:GITHUB_ENV
+          echo "Qt6_DIR=$qtDir\lib\cmake\Qt6" >> $env:GITHUB_ENV
+          Get-ChildItem C:\Qt
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake --version
+          cmake --preset snow-shot-msvc-lite-dynamic `
+            -DCMAKE_PREFIX_PATH="$env:CMAKE_PREFIX_PATH" `
+            -DQt6_DIR="$env:Qt6_DIR"
+
+      - name: Build snow_shot and snow-shot-mcp
+        shell: pwsh
+        run: |
+          cmake --build build/lite --config Release --target snow_shot --parallel
+          cmake --build build/lite --config Release --target snow_shot_mcp --parallel
+
+      - name: Stage portable package
+        shell: pwsh
+        run: |
+          $stage = 'dist/snow-shot-lite'
+          New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
+          Copy-Item 'build/lite/snow_shot/Release/snow_shot.exe' "$stage/bin/"
+          if (Test-Path 'build/lite/snow_shot/Release/snow-shot-mcp.exe') {
+            Copy-Item 'build/lite/snow_shot/Release/snow-shot-mcp.exe' "$stage/bin/"
+          }
+
+          # Runtime dependencies for the dynamic Qt/media build.
+          $dlls = @{}
+          foreach ($dir in @($env:CMAKE_PREFIX_PATH + '\bin',
+                            'build/lite/vcpkg_installed\x64-windows\bin',
+                            '.tools/vcpkg/installed/dynamic/x64-windows/bin')) {
+            if (-not (Test-Path $dir)) { continue }
+            Get-ChildItem $dir -Filter *.dll -ErrorAction SilentlyContinue |
+              ForEach-Object { $dlls[$_.Name] = $_.FullName }
+          }
+          foreach ($name in $dlls.Keys) { Copy-Item $dlls[$name] "$stage/bin/" -Force }
+
+          # Offline OCR runtime + models and WeChat QR models ship with the
+          # official portable package; reuse the verified payload verbatim.
+          Invoke-WebRequest -Uri '${{ env.UPSTREAM_PORTABLE_URL }}' -OutFile 'upstream-portable.zip'
+          Expand-Archive -Path 'upstream-portable.zip' -DestinationPath 'upstream-portable' -Force
+          Copy-Item -Recurse 'upstream-portable/bin/assets' "$stage/bin/assets" -Force
+          if (Test-Path 'upstream-portable/bin/audios') {
+            Copy-Item -Recurse 'upstream-portable/bin/audios' "$stage/bin/audios" -Force
+          }
+          if (Test-Path 'upstream-portable/share') {
+            Copy-Item -Recurse 'upstream-portable/share' "$stage/share" -Force
+          }
+
+          # Force portable data next to the executable.
+          Set-Content -Path "$stage/bin/__data_directory" -Value 'portable' -NoNewline -Encoding ascii
+          New-Item -ItemType Directory -Force "$stage/bin/portable" | Out-Null
+
+          Get-ChildItem -Recurse $stage | Measure-Object -Property Length -Sum |
+            Select-Object Count,Sum | Format-List
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $exe = 'dist/snow-shot-lite/bin/snow_shot.exe'
+          $out = & $exe --distribution-probe 2>&1
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "distribution probe failed: $LASTEXITCODE" }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Compress-Archive -Path 'dist/snow-shot-lite/*' `
+            -DestinationPath 'snow-shot-lite-windows-x64-portable.zip' -CompressionLevel Optimal
+          Get-Item 'snow-shot-lite-windows-x64-portable.zip' | Select-Object Name,Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snow-shot-lite-windows-x64-portable
+          path: snow-shot-lite-windows-x64-portable.zip
+          retention-days: 30

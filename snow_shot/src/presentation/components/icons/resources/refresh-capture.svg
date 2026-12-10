@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" fill="currentColor">
+  <path d="M134 320h172l64-118h284l64 118h172v508H134Z" fill="none" stroke="currentColor" stroke-width="72" stroke-linejoin="round"/>
+  <path id="turn" d="M322 506A194 194 0 0 1 649 409L679 379Q686 372 686 382V479Q686 485 680 485H583Q573 485 580 478L610 448A138 138 0 0 0 377 517Z"/>
+  <use xlink:href="#turn" transform="rotate(180 512 546)"/>
+</svg>

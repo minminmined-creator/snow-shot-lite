@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="72" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="bridge" x1="280" y1="780" x2="700" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="currentColor" stop-opacity=".14"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity=".42"/>
+    </linearGradient>
+  </defs>
+  <path d="M144 612 496 152v440h374L388 862V612Z" stroke="none" fill="url(#bridge)"/>
+  <rect x="144" y="612" width="244" height="250" rx="38"/>
+  <rect x="496" y="152" width="374" height="440" rx="38"/>
+</svg>

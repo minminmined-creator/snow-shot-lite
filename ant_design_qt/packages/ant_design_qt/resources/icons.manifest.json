@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pack": "ant-design-qt",
+  "cppNamespace": "adqt::widgets::icons",
+  "source": "ant_design_qt widget-owned static SVG assets",
+  "entries": [
+    {
+      "variant": "outlined",
+      "symbol": "WindowMaximize",
+      "name": "window-maximize",
+      "source": "icons/window-maximize.svg",
+      "colorModel": "monochrome"
+    },
+    {
+      "variant": "outlined",
+      "symbol": "WindowRestore",
+      "name": "window-restore",
+      "source": "icons/window-restore.svg",
+      "colorModel": "monochrome"
+    },
+    {
+      "variant": "twotone",
+      "symbol": "EmptySimple",
+      "name": "empty-simple",
+      "source": "icons/empty-simple.svg",
+      "colorModel": "threeTone",
+      "fit": "contain",
+      "defaultColors": {
+        "secondary": "#E6E6E6",
+        "tertiary": "#F5F5F5"
+      }
+    }
+  ]
+}

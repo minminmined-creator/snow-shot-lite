@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "snow_shot/presentation/imageeditingdocument.h"
+#include "../services/imageimportsourcereader_p.h"
+#include "../services/screenshotpinnedrenderbytes_p.h"
+#include "snow_shot/presentation/pinnedwindowgroupmanager.h"
+#include "snow_shot/presentation/screenshotimagesource.h"
+#include "snow_shot/presentation/screenshotpinnedwindow.h"
+#include <QColorSpace>
+#include <QCoreApplication>
+#include <QPointer>
+#include <QTimer>
+#include <algorithm>
+#include <limits>
+#include <utility>
+
+namespace snow_shot::presentation {
+namespace {
+QString loadError() {
+    return QCoreApplication::translate("ImageEditingWindow", "The image could not be loaded");
+}
+
+qint64 historyDecodeWorkingBytes(const storage::CaptureHistoryRecord& record) {
+    if (!record.result)
+        return 0;
+    const auto raster = screenshot_pinned_render::rasterBytes(record.result->imageSize);
+    // The encoded input can coexist with the decoder's raster and a packed output raster.
+    auto bytes = record.result->encodedBytes;
+    if (!raster || bytes < 0 || !screenshot_pinned_render::addBytes(bytes, *raster) ||
+        !screenshot_pinned_render::addBytes(bytes, *raster))
+        return std::numeric_limits<qint64>::max();
+    return bytes;
+}
+
+template <typename Read>
+ScreenshotExportJobHandle requestStoredEditingRecord(QObject& receiver, Read read,
+                                                     ImageEditingRecordReady ready,
+                                                     qint64 workingBytes = 0) {
+    auto result = std::make_shared<ImageImportSource>();
+    auto job = ScreenshotExportCoordinator::shared().submit(
+        &receiver, ScreenshotExportCoordinator::Priority::Foreground,
+        [read = std::move(read), result](const ScreenshotExportCancellation& cancel) {
+            ImageImportSource loaded;
+            if (!cancel.isCancellationRequested())
+                loaded = read(cancel);
+            if (cancel.isCancellationRequested())
+                return ScreenshotExportTaskResult::failure(ScreenshotExportFailureStage::Cancelled,
+                                                           {});
+            // An unsuccessful reservation is retried by the coordinator when the bytes are free.
+            if (loaded.image.isNull() || !loaded.error.isEmpty())
+                return ScreenshotExportTaskResult::failure(ScreenshotExportFailureStage::Source,
+                                                           std::move(loaded.error));
+            *result = std::move(loaded);
+            return ScreenshotExportTaskResult{};
+        },
+        [result, ready](ScreenshotExportTaskResult task) {
+            if (task.succeeded()) {
+                ready({ScreenshotExportSource::fromImage(std::move(result->image)),
+                       std::move(result->originalFileName),
+                       {}});
+            } else {
+                ready({{},
+                       {},
+                       task.failureStage == ScreenshotExportFailureStage::Source &&
+                               !task.error.isEmpty()
+                           ? std::move(task.error)
+                           : loadError()});
+            }
+        },
+        workingBytes);
+    if (!job.isValid()) {
+        QTimer::singleShot(0, &receiver,
+                           [ready = std::move(ready)] { ready({{}, {}, loadError()}); });
+    }
+    return job;
+}
+} // namespace
+
+QImage renderImageEditingBaseImage(const ScreenshotImageSource& source, const QRectF& canvasRect,
+                                   const QSize& pixelSize) {
+    if (!source.isValid())
+        return {};
+    QList<CanvasExportSource> sources;
+    if (source.isMaterialized()) {
+        sources.append({source.materializedImage, source.materializedCanvasRect, {}});
+    } else {
+        sources.reserve(source.layers.size());
+        for (const auto& layer : source.layers) {
+            const auto visible = layer.imageCanvasRect.intersected(canvasRect);
+            if (visible.isEmpty())
+                continue;
+            // The output already clips the selection. Avoid an additional rounded clip at
+            // fractional source edges unless the layer excludes pixels inside the output.
+            const auto coverage = layer.destinationCanvasRect.contains(visible)
+                                      ? QRectF{}
+                                      : layer.destinationCanvasRect;
+            sources.append({layer.image, layer.imageCanvasRect, coverage});
+        }
+    }
+    auto image = SnowCanvasRuntime::renderImageSourcesToImage(canvasRect, pixelSize, sources);
+    image.setColorSpace(QColorSpace::SRgb);
+    return image;
+}
+
+void restrictImageEditingSource(ImageEditingSource& source, const QRectF& visible) {
+    const QRectF full = source.canvasRect;
+    if (source.image.isNull())
+        source.image = renderImageEditingBaseImage(source.layeredImage, full, source.pixelSize);
+    if (source.image.isNull() || full.isEmpty() || visible.isEmpty())
+        return;
+    const auto colorSpace = source.image.colorSpace();
+    const qreal sx = source.image.width() / full.width();
+    const qreal sy = source.image.height() / full.height();
+    source.samplingSources.append({source.image, full});
+    QRectF rasterBounds = full;
+    if (source.resultStyle) {
+        // Bake text marks before masking the full backdrop. Painting them after the crop
+        // would restore transparent pixels outside the pin's rounded or shaped selection.
+        if (!source.textAnnotations.empty()) {
+            source.image =
+                renderScreenshotTextAnnotations(source.image, full, source.textAnnotations);
+            if (source.image.isNull()) {
+                source.error = loadError();
+                return;
+            }
+            source.textAnnotations = {};
+        }
+        const auto style = ScreenshotResultCompositor::scaledStyle(*source.resultStyle, sx);
+        const auto layout =
+            ScreenshotResultCompositor::layoutForContent(source.image.size(), style);
+        source.image = ScreenshotResultCompositor::compose(source.image, style);
+        rasterBounds =
+            QRectF(full.x() + layout.outputRect.x() / sx, full.y() + layout.outputRect.y() / sy,
+                   layout.outputRect.width() / sx, layout.outputRect.height() / sy);
+        source.resultStyle.reset();
+    }
+    source.image = SnowCanvasRuntime::renderImageSourcesToImage(
+        visible,
+        QSize(std::max(1, qRound(visible.width() * sx)),
+              std::max(1, qRound(visible.height() * sy))),
+        {{source.image, rasterBounds}});
+    source.image.setColorSpace(colorSpace);
+    source.canvasRect = visible;
+    source.pixelSize = source.image.size();
+    source.layeredImage = {};
+}
+
+ImageEditingSource readImageEditingHistory(storage::CaptureHistoryRepository& repository,
+                                           const storage::CaptureHistoryRecord& record) {
+    return completeImageEditingComposite(
+        {}, repository.loadResultImagePreservingRecord(record).value_or(QImage()));
+}
+ImageEditingSource readImageEditingPinned(storage::PinnedWindowRecord record,
+                                          const ScreenshotPinnedRenderPreparation& preparation) {
+    const auto name = record.originalFileName;
+    auto rendered = renderScreenshotPinnedImageRecord(std::move(record), preparation, {}, {},
+                                                      ScreenshotPinnedRenderMode::SourceResolution);
+    ImageEditingSource result;
+    result.originalFileName = name;
+    result.error = std::move(rendered.error);
+    return completeImageEditingComposite(std::move(result), std::move(rendered.image));
+}
+
+ImageEditingSource readImageEditingPinned(storage::PinnedWindowRecord record,
+                                          const ScreenshotPinnedTextPreparation& preparation) {
+    ScreenshotPinnedRenderPreparation rendering;
+    rendering.text = preparation;
+    rendering.font = QFont();
+    rendering.textColor = Qt::black;
+    rendering.backgroundColor = preparation.baseColor;
+    rendering.exportOptions = storage::pinnedImageExportOptions();
+    return readImageEditingPinned(std::move(record), rendering);
+}
+
+ScreenshotExportJobHandle requestImageEditingRecord(QObject& receiver,
+                                                    storage::CaptureHistoryRecord record,
+                                                    ImageEditingRecordReady ready) {
+    const auto workingBytes = historyDecodeWorkingBytes(record);
+    return requestStoredEditingRecord(
+        receiver,
+        [record = std::move(record)](const ScreenshotExportCancellation&) {
+            const auto& repository = storage::ApplicationStorage::instance().captureHistory();
+            ImageImportSource loaded;
+            loaded.image = repository.loadResultImagePreservingRecord(record).value_or(QImage());
+            return loaded;
+        },
+        std::move(ready), workingBytes);
+}
+
+ScreenshotExportJobHandle requestImageEditingRecord(QObject& receiver,
+                                                    PinnedWindowGroupManager* pins,
+                                                    const QString& id,
+                                                    ImageEditingRecordReady ready) {
+    if (auto* pin = pins ? pins->liveWindow(id) : nullptr) {
+        pin->requestRenderedImageSnapshot(
+            [guard = QPointer(&receiver),
+             ready = std::move(ready)](ScreenshotPinnedImageSnapshot snapshot) mutable {
+                if (!guard)
+                    return;
+                if (snapshot.error.isEmpty() && !snapshot.source.isValid())
+                    snapshot.error = loadError();
+                QTimer::singleShot(
+                    0, guard, [ready = std::move(ready), snapshot = std::move(snapshot)]() mutable {
+                        ready({std::move(snapshot.source), std::move(snapshot.originalFileName),
+                               std::move(snapshot.error)});
+                    });
+            },
+            ScreenshotPinnedRenderMode::SourceResolution);
+        return {};
+    }
+
+    return requestStoredEditingRecord(
+        receiver,
+        [id, preparation = captureScreenshotPinnedRenderPreparation()](
+            const ScreenshotExportCancellation& cancel) {
+            return readImageImportPinnedRecord(
+                id, [&] { return cancel.isCancellationRequested(); },
+                [&](qint64 bytes) { return cancel.reserveWorkingBytes(bytes); }, preparation,
+                ScreenshotPinnedRenderMode::SourceResolution);
+        },
+        std::move(ready));
+}
+
+ScreenshotExportSource imageEditingCompositeSource(const ImageEditingSource& source) {
+    if (!source.resultStyle)
+        return {};
+    return imageEditingExportSource(source);
+}
+
+ScreenshotExportSource imageEditingExportSource(const ImageEditingSource& source) {
+    auto outputStyle = source.resultStyle.value_or(ScreenshotResultStyle{});
+    const qreal scale =
+        source.canvasRect.width() > 0 ? source.image.width() / source.canvasRect.width() : 1.0;
+    outputStyle = ScreenshotResultCompositor::scaledStyle(outputStyle, scale);
+    ScreenshotPinnedViewportExportSource viewport{source.canvasSession, source.image,
+                                                  source.canvasRect,    source.image.size(),
+                                                  outputStyle,          source.smartErase};
+    viewport.samplingSources = source.samplingSources;
+    viewport.textAnnotations = source.textAnnotations;
+    return ScreenshotExportSource::fromPinnedViewport(std::move(viewport));
+}
+
+ImageEditingSource completeImageEditingComposite(ImageEditingSource source, QImage image) {
+    source.image = std::move(image);
+    source.layeredImage = {};
+    source.pixelSize = source.image.size();
+    source.canvasRect = QRectF(QPointF(), QSizeF(source.pixelSize));
+    source.canvasSession.clear();
+    source.canvasHistory.clear();
+    source.smartErase = {};
+    source.samplingSources.clear();
+    source.recognition = {};
+    source.resultStyle.reset();
+    source.textAnnotations = {};
+    source.flattened = true;
+    if (source.image.isNull())
+        source.error = loadError();
+    return source;
+}
+} // namespace snow_shot::presentation
