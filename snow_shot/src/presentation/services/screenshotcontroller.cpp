@@ -6478,7 +6478,7 @@ void ScreenshotController::Impl::exportArtifact(
     const auto prepared =
         [receiver, complete, generation, publication = output.publication,
          format = output.tasks.options.format,
-         reusePng = (output.tasks.selected.testFlag(ExportTask::AutoSave) || output.tasks.cloud) &&
+         reusePng = output.tasks.selected.testFlag(ExportTask::AutoSave) &&
                     artifact->clipboardMatchesFileEncoding(output.tasks.options.format,
                                                            output.tasks.options.encoding)](
             ScreenshotExportClipboardResult result) {

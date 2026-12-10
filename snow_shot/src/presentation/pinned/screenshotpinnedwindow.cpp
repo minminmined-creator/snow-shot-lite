@@ -7330,7 +7330,7 @@ void ScreenshotPinnedWindow::copyRenderedImage(
     const auto& options = output.options;
     const auto prepared =
         [this, current, finish, copyError, committed, format = options.format,
-         reusePng = (output.selected.testFlag(ExportTask::AutoSave) || output.cloud) &&
+         reusePng = output.selected.testFlag(ExportTask::AutoSave) &&
                     artifact->clipboardMatchesFileEncoding(options.format, options.encoding),
          publicationId](ScreenshotExportClipboardResult result) {
             if (!current())
@@ -7668,7 +7668,7 @@ void ScreenshotPinnedWindow::quickSavePreparedImage(
                 true);
         }
     };
-    if (!artifact->requestQuickSave(this, complete, {}, tasks.cloud.has_value())) {
+    if (!artifact->requestQuickSave(this, complete)) {
         complete(ScreenshotExportTaskResult::failure(
             ScreenshotExportFailureStage::Queue,
             QCoreApplication::translate("ScreenshotController",
@@ -8576,8 +8576,7 @@ void ScreenshotPinnedWindow::saveImageAsFile(std::shared_ptr<ScreenshotExportArt
                                ScreenshotImageFileFormat format) {
                         runTasks(tasks, {}, ScreenshotEncodedExport::fromSave(saved, format));
                     };
-                },
-                tasks.cloud.has_value()))
+                }))
             setProperty("saveDialogOpen", false);
         return;
     }
@@ -8628,7 +8627,7 @@ void ScreenshotPinnedWindow::saveImageAsFile(std::shared_ptr<ScreenshotExportArt
                         true);
                 }
             },
-            pdf, {}, tasks.cloud.has_value())) {
+            pdf)) {
         if (m_exportArtifact == artifact) {
             m_exportArtifact.reset();
         }
