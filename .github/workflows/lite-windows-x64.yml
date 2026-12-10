@@ -76,16 +76,20 @@ jobs:
           & "$vcpkgDir/vcpkg.exe" version
           $cacheDir = "$($env:GITHUB_WORKSPACE)/.tools/vcpkg-cache"
           "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "VCPKG_DEFAULT_BINARY_CACHE=" + (Join-Path $env:GITHUB_WORKSPACE ".tools/vcpkg-cache") | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          New-Item -ItemType Directory -Force .tools/vcpkg-cache | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$cacheDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $downloadsDir = "$($env:GITHUB_WORKSPACE)/.tools/vcpkg-downloads"
+          "VCPKG_DOWNLOADS=$downloadsDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          New-Item -ItemType Directory -Force .tools/vcpkg-cache, .tools/vcpkg-downloads | Out-Null
 
-      - name: Restore vcpkg binary cache
-        uses: actions/cache@v4
+      - name: Restore vcpkg caches
+        uses: actions/cache/restore@v4
         with:
-          path: .tools/vcpkg-cache
-          key: vcpkg-lite-dynamic-${{ env.VCPKG_BASELINE }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-overlay-ports/**', 'cmake/vcpkg-overlay-triplets/**') }}
+          path: |
+            .tools/vcpkg-cache
+            .tools/vcpkg-downloads
+          key: vcpkg-lite-${{ env.VCPKG_BASELINE }}-${{ github.run_id }}
           restore-keys: |
-            vcpkg-lite-dynamic-${{ env.VCPKG_BASELINE }}-
+            vcpkg-lite-${{ env.VCPKG_BASELINE }}-
 
       - name: Install Qt ${{ env.QT_VERSION }}
         shell: pwsh
@@ -163,9 +167,18 @@ jobs:
         shell: pwsh
         run: |
           cmake --version
-          cmake --preset snow-shot-msvc-lite-dynamic `
-            -DCMAKE_PREFIX_PATH="$env:CMAKE_PREFIX_PATH" `
-            -DQt6_DIR="$env:Qt6_DIR"
+          # Source tarballs occasionally fail on a transient 503 from the CDN. Each retry
+          # resumes from the local binary cache, so only the missing ports are rebuilt.
+          $attempts = 3
+          for ($i = 1; $i -le $attempts; $i++) {
+            cmake --preset snow-shot-msvc-lite-dynamic `
+              -DCMAKE_PREFIX_PATH="$env:CMAKE_PREFIX_PATH" `
+              -DQt6_DIR="$env:Qt6_DIR"
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($i -eq $attempts) { throw "configure failed after $attempts attempts" }
+            Write-Warning "configure attempt $i failed; retrying"
+            Start-Sleep -Seconds 20
+          }
 
       - name: Build snow_shot and snow-shot-mcp
         shell: pwsh
@@ -261,3 +274,14 @@ jobs:
           name: snow-shot-lite-windows-x64-portable
           path: snow-shot-lite-windows-x64-portable.zip
           retention-days: 30
+
+      # actions/cache only persists on a successful job, so a late failure would discard
+      # the half hour of vcpkg builds. Save unconditionally instead.
+      - name: Persist vcpkg caches
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .tools/vcpkg-cache
+            .tools/vcpkg-downloads
+          key: vcpkg-lite-${{ env.VCPKG_BASELINE }}-${{ github.run_id }}
