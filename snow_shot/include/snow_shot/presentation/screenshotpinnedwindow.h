@@ -738,7 +738,6 @@ class ScreenshotPinnedWindow final : public QWidget {
     cachedPinnedExportSource(ScreenshotPinnedViewportExportSource request,
                              ScreenshotPinnedImageSnapshot& snapshot, bool recognitionImage);
     [[nodiscard]] std::optional<QByteArray> exportDocumentSnapshot() const;
-    void quickSave();
     void quickSavePreparedImage(std::shared_ptr<ScreenshotExportArtifact> artifact,
                                 const ScreenshotExportTasks& tasks);
     void invalidatePendingCopy();

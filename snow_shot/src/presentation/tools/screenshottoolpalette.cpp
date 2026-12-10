@@ -10118,8 +10118,7 @@ void ScreenshotToolPalette::refreshRecognitionModelSelect() {
             continue;
         }
         modelIds.insert(model.id);
-        if (builtInDefault.isEmpty() && !snowShotExpertModelId(model.id) &&
-            !model.id.startsWith(QStringLiteral("custom:"))) {
+        if (builtInDefault.isEmpty() && !model.id.startsWith(QStringLiteral("custom:"))) {
             builtInDefault = model.id;
         }
         options.push_back(
@@ -10142,7 +10141,7 @@ void ScreenshotToolPalette::refreshRecognitionModelSelect() {
     const QString selection =
         state.selection == screenshotDefaultVisionRecognitionModelId() && !defaultModel.isEmpty()
             ? defaultModel
-            : snowShotResolvedBuiltInModelId(state.models, state.selection);
+            : state.selection;
     auto selected =
         std::find_if(options.cbegin(), options.cend(), [&selection](const auto& option) {
             return option.value.toString() == selection;

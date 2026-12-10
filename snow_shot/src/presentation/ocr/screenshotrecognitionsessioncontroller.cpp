@@ -256,9 +256,6 @@ ScreenshotRecognitionSessionController::ScreenshotRecognitionSessionController(
 #endif
                 // Catalog aliases change future preferences, not this session's historical
                 // selections. Inactive tools also own cached results and editing history.
-                const QString current = recognitionModelSelection(changed);
-                if (snowShotBuiltInModelAlias(current, selected))
-                    return;
                 if (m_active && m_mode == changed) {
                     setRecognitionModel(selected);
                 } else {
@@ -463,19 +460,6 @@ void ScreenshotRecognitionSessionController::setProviders(
             if (conversionModeActive())
                 updateRecognitionModels();
         });
-#if SNOW_SHOT_ENABLE_DOCUMENT_RECOGNITION
-        const auto documentProviderChanged = [this] {
-            if (!m_documentRequestToken && !m_documentParsing)
-                return;
-            cancelModelRecognition(Mode::Document);
-            failModelRecognition(
-                tr("Recognition service changed. Retry to use the updated settings"));
-        };
-        connect(tableRecognition, &SnowShotApiClient::accountIdentityChanged, this,
-                documentProviderChanged);
-        connect(tableRecognition, &SnowShotApiClient::baseUrlChanged, this,
-                documentProviderChanged);
-#endif
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION ||                    \
     SNOW_SHOT_ENABLE_IMAGE_CONVERSION
         connect(tableRecognition, &SnowShotApiClient::chatModelsChanged, this, [this] {
@@ -487,8 +471,7 @@ void ScreenshotRecognitionSessionController::setProviders(
                 if (!m_recognitionModelsError.isEmpty() && anyVision)
                     m_recognitionModelsError.clear();
             }
-            if (migrateRecognitionModelPreferences())
-                updateRecognitionModels();
+            updateRecognitionModels();
         });
 #endif
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION
@@ -1005,14 +988,9 @@ QString ScreenshotRecognitionSessionController::resolvedRecognitionModel(Mode mo
             return m_recognitionEffectiveModel;
         return m_tableRecognition ? m_tableRecognition->builtInVisionModel() : QString{};
     }
-    const QString resolved =
-        m_tableRecognition
-            ? snowShotResolvedBuiltInModelId(m_tableRecognition->cachedChatModels(), selected)
-            : selected;
-    if (m_active && mode == m_mode && !m_recognitionEffectiveModel.isEmpty() &&
-        (m_recognitionEffectiveModel == selected || m_recognitionEffectiveModel == resolved))
+    if (m_active && mode == m_mode && m_recognitionEffectiveModel == selected)
         return m_recognitionEffectiveModel;
-    return hasRecognitionModelResult(mode, selected) ? selected : resolved;
+    return selected;
 #else
     return selected;
 #endif
@@ -1123,38 +1101,6 @@ bool ScreenshotRecognitionSessionController::recognitionModelAvailable(const QSt
 #endif
 }
 
-bool ScreenshotRecognitionSessionController::migrateRecognitionModelPreferences() {
-#if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION
-    if (!m_tableRecognition)
-        return true;
-    const QPointer<ScreenshotRecognitionSessionController> lifetime(this);
-    const auto& models = m_tableRecognition->cachedChatModels();
-    const auto settings = snow_shot::storage::ScreenshotRecognitionModelSettings();
-#if SNOW_SHOT_ENABLE_TABLE_RECOGNITION
-    const QString table = settings.tableModel();
-    const QString resolvedTable = snowShotResolvedBuiltInModelId(models, table);
-    if (table != resolvedTable) {
-        settings.setTableModel(resolvedTable);
-        if (!lifetime)
-            return false;
-        if (!m_tableRecognition)
-            return true;
-    }
-#endif
-#if SNOW_SHOT_ENABLE_LATEX_RECOGNITION
-    const QString latex = settings.latexModel();
-    const QString resolvedLatex =
-        snowShotResolvedBuiltInModelId(m_tableRecognition->cachedChatModels(), latex);
-    if (latex != resolvedLatex) {
-        settings.setLatexModel(resolvedLatex);
-        if (!lifetime)
-            return false;
-    }
-#endif
-#endif
-    return true;
-}
-
 void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh) {
     Q_UNUSED(refresh)
 #if SNOW_SHOT_ENABLE_TABLE_RECOGNITION || SNOW_SHOT_ENABLE_LATEX_RECOGNITION ||                    \
@@ -1175,8 +1121,6 @@ void ScreenshotRecognitionSessionController::loadRecognitionModels(bool refresh)
                 return;
             m_recognitionModelsToken = 0;
             m_recognitionModelsLoading = false;
-            if (result.succeeded() && !migrateRecognitionModelPreferences())
-                return;
             if (generation != m_recognitionModelsGeneration || !m_active || !m_tableRecognition)
                 return;
             if (!result.error.isEmpty())

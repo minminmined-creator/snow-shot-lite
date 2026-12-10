@@ -75,31 +75,6 @@ void ScreenshotImageConversionController::setProvider(SnowShotApiClient* provide
 void ScreenshotImageConversionController::bindProviderSignals() {
     if (m_api != nullptr) {
         const quint64 providerGeneration = m_providerGeneration;
-        connect(m_api, &SnowShotApiClient::chatModelsChanged, this, [this, providerGeneration]() {
-            if (providerGeneration != m_providerGeneration)
-                return;
-            const QString selected = Settings().visionModel();
-            const QString resolved =
-                snowShotResolvedBuiltInModelId(m_api->cachedChatModels(), selected);
-            if (resolved != selected)
-                Settings().setVisionModel(resolved);
-        });
-        connect(m_api, &SnowShotApiClient::baseUrlChanged, this, [this, providerGeneration]() {
-            if (providerGeneration != m_providerGeneration)
-                return;
-            const QPointer<ScreenshotImageConversionController> lifetime(this);
-            m_cache.removeIf([](const auto& cached) {
-                return !cached.result.model.startsWith(QStringLiteral("custom:"));
-            });
-            if (m_active && !m_requestModel.startsWith(QStringLiteral("custom:"))) {
-                cancelRequests();
-                m_source.clear();
-                fail(tr("Model configuration changed. Retry to use the updated settings"));
-                if (!lifetime || providerGeneration != m_providerGeneration)
-                    return;
-            }
-            notifyResultsChanged();
-        });
         connect(
             m_api, &SnowShotApiClient::customModelInvalidated, this,
             [this, providerGeneration](const QString& id, bool, bool vision) {
@@ -188,10 +163,6 @@ bool ScreenshotImageConversionController::restoreCachedResult(const QString& mod
             selected = index - 1;
             break;
         }
-        // A migrated preference can reopen a historical result, including offline. An
-        // exact model match still wins, and the stored result keeps its original identity.
-        if (selected < 0 && snowShotBuiltInModelAlias(cached.result.model, model))
-            selected = index - 1;
     }
     if (selected < 0)
         return false;
@@ -366,13 +337,13 @@ void ScreenshotImageConversionController::start(bool refreshModels) {
 void ScreenshotImageConversionController::startWithModels(
     const QVector<SnowShotChatModel>& models) {
     const QPointer<ScreenshotImageConversionController> lifetime(this);
-    const QString saved = snowShotResolvedBuiltInModelId(models, Settings().visionModel());
+    const QString saved = Settings().visionModel();
     auto selected = std::find_if(models.cbegin(), models.cend(), [&saved](const auto& model) {
         return model.supportsVision && model.id == saved;
     });
     if (selected == models.cend()) {
         selected = std::find_if(models.cbegin(), models.cend(), [](const auto& model) {
-            return model.supportsVision && !snowShotExpertModelId(model.id);
+            return model.supportsVision;
         });
     }
     if (selected == models.cend()) {

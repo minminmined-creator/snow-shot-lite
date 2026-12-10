@@ -485,7 +485,6 @@ class ScreenshotRecognitionSessionController final : public QObject {
     void clearLatexStream();
 #endif
     void loadRecognitionModels(bool refresh = false);
-    bool migrateRecognitionModelPreferences();
     bool updateRecognitionModels() const;
     void cancelModelRecognition(Mode mode);
     void failModelRecognition(const QString& message);
