@@ -699,7 +699,7 @@ void autoSaveAfterExecutionSettingsMigrateAndPersist() {
     const QStringList selected{
         QStringLiteral("auto_save.normal"), QStringLiteral("pin_to_screen.scrolling"),
         QStringLiteral("auto_save.focused_window"), QStringLiteral("pin_to_screen.focused_window"),
-        QStringLiteral("upload_to_cloud.current_monitor")};
+        QStringLiteral("auto_save.current_monitor")};
     require(settings.setSelectedExportTaskIds(trigger, selected) && appStorage.flushNow().success,
             "store independent copy options");
     appStorage.shutdown();
@@ -709,7 +709,8 @@ void autoSaveAfterExecutionSettingsMigrateAndPersist() {
                 settings.exportTasks(trigger, ScreenshotType::Scrolling) == ExportTask::Pin &&
                 settings.exportTasks(trigger, ScreenshotType::FocusedWindow) ==
                     (ExportTask::AutoSave | ExportTask::Pin) &&
-                settings.exportTasks(trigger, ScreenshotType::CurrentMonitor) == ExportTask::Upload,
+                settings.exportTasks(trigger, ScreenshotType::CurrentMonitor) ==
+                    ExportTask::AutoSave,
             "reloaded copy options match each type independently");
     appStorage.shutdown();
 }
@@ -1695,7 +1696,7 @@ void screenshotUiSchemaRepairsStructuredValues() {
                      QJsonArray{QStringLiteral("text-recognition")},
                      QJsonArray{QStringLiteral("text-translation")},
                      QJsonArray{QStringLiteral("scrolling-screenshot")},
-                     QJsonArray{QStringLiteral("image-editing"), QStringLiteral("upload-to-cloud"),
+                     QJsonArray{QStringLiteral("image-editing"),
 #ifdef Q_OS_MACOS
                                 QStringLiteral("airdrop"),
 #endif
@@ -1841,7 +1842,7 @@ void screenshotUiSchemaRepairsStructuredValues() {
             actionLayout.value(QStringLiteral("positions")).toArray() ==
                 QJsonArray{
                     QJsonArray{
-                        QStringLiteral("image-editing"), QStringLiteral("upload-to-cloud"),
+                        QStringLiteral("image-editing"),
 #ifdef Q_OS_MACOS
                         QStringLiteral("airdrop"),
 #endif
@@ -1878,7 +1879,6 @@ void screenshotUiSchemaRepairsStructuredValues() {
                                               QStringLiteral("text-recognition"),
                                               QStringLiteral("text-translation"),
                                               QStringLiteral("scrolling-screenshot"),
-                                              QStringLiteral("upload-to-cloud"),
 #ifdef Q_OS_MACOS
                                               QStringLiteral("airdrop"),
 #endif
@@ -2008,7 +2008,7 @@ void screenshotUiAdaptersRoundTripTypedValues() {
             "typed toolbar layout did not preserve normalized visible and hidden entries");
 
     const storage::ScreenshotToolbarLayout actionLayout{
-        {{QStringLiteral("image-editing"), QStringLiteral("upload-to-cloud"),
+        {{QStringLiteral("image-editing"),
           QStringLiteral("quick-save"), QStringLiteral("save-as-file"),
           QStringLiteral("record-screen")},
          {QStringLiteral("document-recognition"), QStringLiteral("table-recognition")}},
@@ -2045,7 +2045,7 @@ void screenshotUiAdaptersRoundTripTypedValues() {
     auto upgradedPinned = pinnedLayout;
     upgradedPinned.positions.append({QStringLiteral("separator")});
     upgradedPinned.positions.append(
-        {QStringLiteral("image-editing"), QStringLiteral("upload-to-cloud"),
+        {QStringLiteral("image-editing"),
 #ifdef Q_OS_MACOS
          QStringLiteral("airdrop"),
 #endif
@@ -2273,7 +2273,7 @@ void verifyPinToScreenShortcutSettings() {
     const storage::PinToScreenShortcutSettings shortcutSettings;
     const shortcuts::ShortcutBindingMap defaults = shortcutSettings.allShortcuts();
     require(
-        defaults.size() == 46 &&
+        defaults.size() == 45 &&
             portable(defaults.value(QStringLiteral("copy_to_clipboard"))) ==
                 QStringList{QStringLiteral("Ctrl+C")} &&
             portable(defaults.value(QStringLiteral("copy_original_content"))) ==
@@ -2282,8 +2282,6 @@ void verifyPinToScreenShortcutSettings() {
                 QStringList{QStringLiteral("Ctrl+P")} &&
             portable(defaults.value(QStringLiteral("save_as_file"))) ==
                 QStringList{QStringLiteral("Ctrl+S")} &&
-            portable(defaults.value(QStringLiteral("upload_to_cloud"))) ==
-                QStringList{QStringLiteral("Ctrl+U")} &&
             !defaults.contains(QStringLiteral("show_text_recognition_results")) &&
             portable(defaults.value(QStringLiteral("drawing_mode"))) ==
                 QStringList{QStringLiteral("Space")} &&
@@ -3360,7 +3358,7 @@ void settingsAdaptersRoundTripAndRejectInvalidValues() {
     const storage::ScreenshotShortcutSettings screenshotShortcuts;
     const shortcuts::ShortcutBindingMap screenshotDefaults = screenshotShortcuts.allShortcuts();
     require(
-        screenshotDefaults.size() == 41 &&
+        screenshotDefaults.size() == 40 &&
             screenshotDefaults.contains(QStringLiteral("image_editing")) &&
             screenshotDefaults.value(QStringLiteral("image_editing")).isEmpty() &&
             portable(screenshotDefaults.value(QStringLiteral("duplicate_latest_region"))) ==
@@ -3406,8 +3404,6 @@ void settingsAdaptersRoundTripAndRejectInvalidValues() {
                 QStringList{QStringLiteral("Ctrl+Shift+S")} &&
             portable(screenshotDefaults.value(QStringLiteral("save_as_file"))) ==
                 QStringList{QStringLiteral("Ctrl+S")} &&
-            portable(screenshotDefaults.value(QStringLiteral("upload_to_cloud"))) ==
-                QStringList{QStringLiteral("Ctrl+U")} &&
             portable(screenshotDefaults.value(QStringLiteral("cancel_screenshot"))) ==
                 QStringList{QStringLiteral("Esc")} &&
             portable(screenshotDefaults.value(QStringLiteral("copy_to_clipboard"))) ==

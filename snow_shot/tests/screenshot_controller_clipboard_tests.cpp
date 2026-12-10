@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "cloud_upload_test_support.h"
 #include "physical_key_test_support.h"
 #include "screenshot_clipboard_test_output.h"
 #include "translation_test_support.h"
-#include "snow_shot/presentation/screenshotclouduploadservice.h"
 #include "canvas_automatic_selection_test_support.h"
 #include "screenshot_controller_test_access.h"
 #include "snow_shot/app/applicationcontroller.h"
@@ -4463,63 +4461,14 @@ void pinOutputsUseHiDpiScaling() {
             "restore pin output settings");
 }
 
-void cloudUploadEndsCaptureOnlyOnSuccess() {
-    using Access = ScreenshotControllerTestAccess;
-    using adqt::widgets::AdMessage;
-    cloud_upload_tests::S3Server server;
-    auto profile = cloud_upload_tests::configuration(server.url());
-    profile.publicBaseUrl = QStringLiteral("https://cdn.test/");
-    require(
-        snow_shot::storage::CloudUploadConfigurationSettings().setSettings({{profile}, profile.id}),
-        "configure cloud upload");
-
-    QList<AdMessage::Type> uploadMessages;
-    ScreenshotController controller;
-    ScreenshotSelectionParams selection;
-    selection.selection = QRect(10, 12, 80, 50);
-    Access::prepareSelection(controller, fixture(), selection);
-    const QPointer<ScreenshotOverlayWindow> overlay = Access::presentSelection(controller);
-    require(overlay && overlay->isVisible(), "show the capture before cloud upload");
-    auto* messages = adqt::widgets::AdMessageService::instance(overlay);
-    require(messages, "the capture overlay owns a message service");
-    QObject::connect(messages, &AdMessage::messageOpened, &controller, [&](auto* message) {
-        if (message->key() == QStringLiteral("cloud-upload"))
-            uploadMessages.append(message->type());
-    });
-
-    auto* clipboard = QApplication::clipboard();
-    const auto originalText = QStringLiteral("before-upload");
-    clipboard->setText(originalText);
-    auto& commands = Access::commands(controller);
-    server.status = 403;
-    commands.uploadSelectionToCloud();
-    waitUntil([&] { return uploadMessages.contains(AdMessage::Type::Error); },
-              "a failed cloud upload reports an error");
-    require(server.count == 1 && overlay && overlay->isVisible() &&
-                clipboard->text() == originalText,
-            "a failed upload leaves the capture and clipboard intact");
-
-    server.status = 200;
-    commands.uploadSelectionToCloud();
-    waitUntil([&] { return !overlay || !overlay->isVisible(); },
-              "a successful cloud upload ends the capture");
-    require(server.count == 2 && clipboard->text().startsWith(profile.publicBaseUrl) &&
-                !uploadMessages.contains(AdMessage::Type::Success),
-            "a successful upload copies the cloud link without a success message");
-}
-
 void recognitionImageOutputsMatch(const QString& directory) {
     using Access = ScreenshotControllerTestAccess;
     const snow_shot::storage::ScreenshotSettings settings;
     const snow_shot::storage::TextRecognitionSettings textSettings;
-    cloud_upload_tests::S3Server server;
-    const auto profile = cloud_upload_tests::configuration(server.url());
     require(settings.setImageSaveDirectory(directory) &&
                 settings.setImageFormat(QStringLiteral("png")) &&
                 settings.setHiDpiImageScaling(QStringLiteral("200")) &&
-                settings.setAutoExecuteAfterTextRecognition(QStringLiteral("no_action")) &&
-                snow_shot::storage::CloudUploadConfigurationSettings().setSettings(
-                    {{profile}, profile.id}),
+                settings.setAutoExecuteAfterTextRecognition(QStringLiteral("no_action")),
             "configure screenshot recognition image outputs");
     for (bool includeRecognition : {false, true}) {
         const QString name = includeRecognition ? QStringLiteral("recognized-capture")
@@ -4572,20 +4521,11 @@ void recognitionImageOutputsMatch(const QString& directory) {
         commands.quickSaveSelection();
         waitUntil([&] { return !Access::exportActive(controller); }, "save the capture snapshot");
 
-        presentRecognizedCapture();
-        const auto previousUploads = server.count;
-        commands.uploadSelectionToCloud();
-        waitUntil(
-            [&] {
-                return server.count > previousUploads &&
-                       !controller.findChild<ScreenshotCloudUploadJob*>();
-            },
-            "upload the capture snapshot");
         const QImage saved(QDir(directory).filePath(name + QStringLiteral(".png")));
         require(saved.size() == (includeRecognition ? QSize(80, 50) : QSize(40, 25)) &&
-                    samePixels(saved, QImage::fromData(server.body)) && samePixels(saved, shared) &&
+                    samePixels(saved, shared) &&
                     printed == ScreenshotPrintService::opaqueImage(saved),
-                "all capture outputs use the same image and configured output dimensions");
+                "print, share and save use the same image and configured output dimensions");
     }
 }
 
@@ -4675,16 +4615,11 @@ void systemSaveFreezesCaptureAndHistory(const QString& directory) {
 void followUpPinsUseNativeImageResolution() {
     using Access = ScreenshotControllerTestAccess;
     const snow_shot::storage::ScreenshotSettings settings;
-    cloud_upload_tests::S3Server server;
-    const auto profile = cloud_upload_tests::configuration(server.url());
     require(settings.setKeepAnnotationsEditableAfterPinningToScreen(false) &&
                 settings.setHiDpiImageScaling(QStringLiteral("200")) &&
-                settings.setImageFormat(QStringLiteral("png")) &&
-                snow_shot::storage::CloudUploadConfigurationSettings().setSettings(
-                    {{profile}, profile.id}),
+                settings.setImageFormat(QStringLiteral("png")),
             "configure scaled output and flattened follow-up pins");
-    for (auto trigger : {ExportTrigger::ScreenshotPrint, ExportTrigger::ScreenshotAirDrop,
-                         ExportTrigger::ScreenshotUpload}) {
+    for (auto trigger : {ExportTrigger::ScreenshotPrint, ExportTrigger::ScreenshotAirDrop}) {
         require(settings.setExportTasks(trigger, ExportTask::Pin), "enable the follow-up pin");
         for (const bool scrolling : {false, true}) {
             QSize exportedSize;
@@ -4710,13 +4645,9 @@ void followUpPinsUseNativeImageResolution() {
             auto& commands = Access::commands(controller);
             if (trigger == ExportTrigger::ScreenshotPrint)
                 commands.printSelection();
-            else if (trigger == ExportTrigger::ScreenshotAirDrop)
-                commands.airDropSelection();
             else
-                commands.uploadSelectionToCloud();
+                commands.airDropSelection();
             waitUntil([] { return visiblePins().size() == 1; }, "follow-up pin becomes ready");
-            if (trigger == ExportTrigger::ScreenshotUpload)
-                exportedSize = QImage::fromData(server.body).size();
             const auto nativeSize = scrolling ? image.size() : selection.selection.size();
             require(exportedSize == nativeSize / 2 &&
                         visiblePins().first()->persistenceSnapshot().image.size() == nativeSize,
@@ -5192,26 +5123,20 @@ void scopedDirectCopyTasksFollowTheTarget() {
 void userExportTasks() {
     namespace storage = snow_shot::storage;
     QTemporaryDir directory;
-    cloud_upload_tests::S3Server server;
-    server.hold = true;
-    const auto profile = cloud_upload_tests::configuration(server.url());
     const storage::ScreenshotSettings settings;
     require(directory.isValid() &&
-                storage::CloudUploadConfigurationSettings().setSettings({{profile}, profile.id}) &&
                 settings.setSelectedExportTaskIds(ExportTrigger::ScreenshotSave,
                                                   {QStringLiteral("copy_file.normal"),
                                                    QStringLiteral("pin_to_screen"),
-                                                   QStringLiteral("pin_to_screen.normal"),
-                                                   QStringLiteral("upload_to_cloud.normal")}) &&
+                                                   QStringLiteral("pin_to_screen.normal")}) &&
                 settings.setExportTasks(ExportTrigger::ScreenshotPin, ExportTask::AutoSave) &&
                 settings.setExportTasks(ExportTrigger::ScreenshotCopy, ExportTask::AutoSave) &&
-                settings.setExportTasks(ExportTrigger::ScreenshotUpload, ExportTask::AutoSave) &&
                 settings.setImageSaveDirectory(directory.path()) &&
                 settings.setHiDpiImageScaling(QStringLiteral("200")) &&
                 settings.setImageFormat(QStringLiteral("jpeg")) && settings.setImageQuality(38) &&
                 settings.setAutoSaveFilenameFormat(QStringLiteral("saved-view")) &&
                 settings.setCopyImageFileToClipboard(true),
-            "configure three independent post-save tasks");
+            "configure independent post-save tasks");
     auto& appStorage = storage::ApplicationStorage::instance();
     auto policy = appStorage.captureHistory().policy();
     policy.mode = snow_shot::storage::CaptureHistoryMode::Disabled;
@@ -5232,32 +5157,19 @@ void userExportTasks() {
                    ? mime->urls().front().toLocalFile()
                    : QString{};
     };
-    waitUntil(
-        [&] {
-            return server.count == 1 && visiblePins().size() == 1 && !copiedFilePath().isEmpty();
-        },
-        "all selected follow-up tasks complete across a new capture");
+    waitUntil([&] { return visiblePins().size() == 1 && !copiedFilePath().isEmpty(); },
+              "all selected follow-up tasks complete across a new capture");
     const auto path = copiedFilePath();
     QFile saved(path);
-    require(
-        saved.open(QIODevice::ReadOnly) && saved.readAll() == server.body &&
-            QFileInfo(path).absolutePath() == directory.path() &&
-            QImage(path).size() == QSize(40, 25) &&
-            server.headers.toLower().contains("content-type: image/jpeg"),
-        "Copy file publishes only the new export and the server receives its exact resized JPEG");
+    require(saved.open(QIODevice::ReadOnly) && !saved.readAll().isEmpty() &&
+                QFileInfo(path).absolutePath() == directory.path() &&
+                QImage(path).size() == QSize(40, 25) &&
+                QImageReader(path).format() == QByteArrayLiteral("jpeg"),
+            "Copy file publishes only the new export as its exact resized JPEG");
     require(editablePinImage(*visiblePins().first()).size() == selection.selection.size(),
             "the post-save pin keeps native resolution");
-    for (auto* socket : server.server.findChildren<QTcpSocket*>()) {
-        require(socket->state() == QAbstractSocket::ConnectedState,
-                "new capture preserves pending background upload");
-        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        socket->disconnectFromHost();
-    }
-    waitUntil([&] { return !controller.findChild<ScreenshotCloudUploadJob*>(); },
-              "background upload completes");
     require(copiedFilePath() == path && QDir(directory.path()).entryList(QDir::Files).size() == 1,
-            "background uploads preserve the clipboard and follow-up pins and uploads never run "
-            "another row");
+            "follow-up pins preserve the clipboard and never export another row");
     closePins();
     controller.mcpCopySelectionToClipboard();
     waitUntil([&] { return !ScreenshotControllerTestAccess::exportActive(controller); },

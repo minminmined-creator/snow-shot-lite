@@ -786,7 +786,7 @@ void exportTasksUseMultiSelectRuntimeState() {
         settings::exportTaskBinding(snow_shot::storage::ExportTrigger::ScreenshotCopy);
     require(session.multiSelectValue(binding).isEmpty() &&
                 session.state(fieldId).acceptedValue.toList().isEmpty() &&
-                session.options(fieldId).values.size() == 15,
+                session.options(fieldId).values.size() == 10,
             "automatic image saving must start empty with all execution options available");
 
     for (const auto& option : session.options(fieldId).values) {
@@ -796,8 +796,8 @@ void exportTasksUseMultiSelectRuntimeState() {
                     backend.multiSelectValue(binding) == selection && !session.state(fieldId).dirty,
                 "each automatic image saving action must be independently selectable");
     }
-    const QVariantList mixed{QStringLiteral("auto_save"), QStringLiteral("upload_to_cloud"),
-                             QStringLiteral("pin_to_screen")};
+    const QVariantList mixed{QStringLiteral("auto_save"), QStringLiteral("pin_to_screen"),
+                             QStringLiteral("pin_to_screen.normal")};
     require(session.applyMultiSelectValue(binding, mixed) &&
                 session.state(fieldId).acceptedValue.toList() == mixed,
             "multiple execution scenarios must share one persisted multi-select value");

@@ -91,13 +91,70 @@ jobs:
       - name: Install Qt ${{ env.QT_VERSION }}
         shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check aqtinstall
-          python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} win64_msvc2022_64 -O C:\Qt
-          $qtDir = 'C:\Qt\${{ env.QT_VERSION }}\msvc2022_64'
-          if (-not (Test-Path $qtDir)) { throw "Qt not installed at $qtDir" }
-          echo "CMAKE_PREFIX_PATH=$qtDir" >> $env:GITHUB_ENV
-          echo "Qt6_DIR=$qtDir\lib\cmake\Qt6" >> $env:GITHUB_ENV
-          Get-ChildItem C:\Qt
+          # aqtinstall cannot read the Qt 6.12+ per-architecture repository layout,
+          # so resolve the package archives from Updates.xml directly.
+          $qtRoot  = 'C:\Qt'
+          $ver     = '${{ env.QT_VERSION }}'
+          $repoDir = 'qt6_' + ($ver -replace '\.', '')          # qt6_6120
+          $pkgDir  = $repoDir + '_msvc2022_64'                    # qt6_6120_msvc2022_64
+          $base    = "https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/$repoDir/$pkgDir"
+          $pkgName = "qt.qt6." + ($ver -replace '\.', '') + ".win64_msvc2022_64"
+
+          New-Item -ItemType Directory -Force $qtRoot | Out-Null
+          $updates = Join-Path $qtRoot 'Updates.xml'
+          Invoke-WebRequest -Uri "$base/Updates.xml" -OutFile $updates
+
+          [xml]$xml = Get-Content $updates -Raw
+          $update = $xml.Updates.PackageUpdate | Where-Object { $_.Name -eq $pkgName }
+          if (-not $update) { throw "Package $pkgName not found in $base/Updates.xml" }
+          $archives = $update.DownloadableArchives -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+          Write-Host "Resolved $($archives.Count) archives for $pkgName"
+
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip) {
+            $candidate = 'C:\Program Files\7-Zip\7z.exe'
+            if (Test-Path $candidate) { $sevenZip = $candidate } else { throw '7z not found' }
+          }
+          $cache = Join-Path $env:RUNNER_TEMP 'qt-archives'
+          New-Item -ItemType Directory -Force $cache | Out-Null
+
+          foreach ($archive in $archives) {
+            $dst = Join-Path $cache $archive
+            $url = "$base/$pkgName/$archive"
+            $ok = $false
+            foreach ($attempt in 1..3) {
+              try {
+                Write-Host "Downloading $archive (attempt $attempt)"
+                Invoke-WebRequest -Uri $url -OutFile $dst -UseBasicParsing
+                $ok = $true
+                break
+              } catch {
+                Write-Warning "Download failed: $($_.Exception.Message)"
+                Start-Sleep -Seconds (5 * $attempt)
+              }
+            }
+            if (-not $ok) { throw "Could not download $url" }
+          }
+
+          $extract = Join-Path $qtRoot $ver
+          New-Item -ItemType Directory -Force $extract | Out-Null
+          Get-ChildItem $cache -Filter *.7z | ForEach-Object {
+            Write-Host "Extracting $($_.Name)"
+            & $sevenZip x $_.FullName "-o$extract" -y -bd | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z failed on $($_.Name)" }
+          }
+
+          # The archive root is normally <version>/<arch>; normalise whatever we got.
+          $qt6Config = Get-ChildItem -Path $qtRoot -Recurse -Depth 5 -Filter 'Qt6Config.cmake' |
+                        Select-Object -First 1
+          if (-not $qt6Config) { throw 'Qt6Config.cmake not found after extraction' }
+          $qt6Dir = $qt6Config.Directory.FullName
+          $prefix = Split-Path (Split-Path $qt6Dir -Parent) -Parent
+          Write-Host "Qt6 config: $qt6Dir"
+          Write-Host "Qt prefix : $prefix"
+          "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "Qt6_DIR=$qt6Dir"           | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem $prefix | Select-Object Name
 
       - name: Configure
         shell: pwsh
@@ -117,49 +174,64 @@ jobs:
         shell: pwsh
         run: |
           $stage = 'dist/snow-shot-lite'
-          New-Item -ItemType Directory -Force "$stage/bin" | Out-Null
-          Copy-Item 'build/lite/snow_shot/Release/snow_shot.exe' "$stage/bin/"
-          if (Test-Path 'build/lite/snow_shot/Release/snow-shot-mcp.exe') {
-            Copy-Item 'build/lite/snow_shot/Release/snow-shot-mcp.exe' "$stage/bin/"
+          $binDir = "$stage/bin"
+          New-Item -ItemType Directory -Force $binDir | Out-Null
+
+          Copy-Item 'build/lite/snow_shot/Release/snow_shot.exe' $binDir
+          $mcp = 'build/lite/snow_shot/Release/snow-shot-mcp.exe'
+          if (Test-Path $mcp) { Copy-Item $mcp $binDir }
+          else { throw 'snow-shot-mcp.exe was not produced' }
+
+          # Let windeployqt resolve the Qt runtime instead of guessing DLL names.
+          $windeployqt = Join-Path $env:CMAKE_PREFIX_PATH 'bin\windeployqt.exe'
+          if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
+          & $windeployqt --release --no-translations --no-system-d3d-compiler `
+                         --no-opengl-sw --no-quick-import --dir $binDir (Join-Path $binDir 'snow_shot.exe')
+          if ($LASTEXITCODE -ne 0) { throw "windeployqt failed: $LASTEXITCODE" }
+
+          # Native media/codec DLLs come from the vcpkg dynamic triplet.
+          $vcpkgBin = 'build/lite/vcpkg_installed/x64-windows/bin'
+          if (-not (Test-Path $vcpkgBin)) { $vcpkgBin = '.tools/vcpkg/installed/dynamic/x64-windows/bin' }
+          if (Test-Path $vcpkgBin) {
+            Copy-Item (Join-Path $vcpkgBin '*.dll') $binDir -Force
+          } else {
+            throw "vcpkg dynamic binaries not found; looked in build/lite/vcpkg_installed and .tools"
           }
 
-          # Runtime dependencies for the dynamic Qt/media build.
-          $dlls = @{}
-          foreach ($dir in @($env:CMAKE_PREFIX_PATH + '\bin',
-                            'build/lite/vcpkg_installed\x64-windows\bin',
-                            '.tools/vcpkg/installed/dynamic/x64-windows/bin')) {
-            if (-not (Test-Path $dir)) { continue }
-            Get-ChildItem $dir -Filter *.dll -ErrorAction SilentlyContinue |
-              ForEach-Object { $dlls[$_.Name] = $_.FullName }
-          }
-          foreach ($name in $dlls.Keys) { Copy-Item $dlls[$name] "$stage/bin/" -Force }
-
-          # Offline OCR runtime + models and WeChat QR models ship with the
-          # official portable package; reuse the verified payload verbatim.
+          # Offline OCR runtime + models and WeChat QR models ship in the official
+          # portable package; reuse that verified payload verbatim.
           Invoke-WebRequest -Uri '${{ env.UPSTREAM_PORTABLE_URL }}' -OutFile 'upstream-portable.zip'
           Expand-Archive -Path 'upstream-portable.zip' -DestinationPath 'upstream-portable' -Force
-          Copy-Item -Recurse 'upstream-portable/bin/assets' "$stage/bin/assets" -Force
+          Copy-Item -Recurse 'upstream-portable/bin/assets' "$binDir/assets" -Force
           if (Test-Path 'upstream-portable/bin/audios') {
-            Copy-Item -Recurse 'upstream-portable/bin/audios' "$stage/bin/audios" -Force
+            Copy-Item -Recurse 'upstream-portable/bin/audios' "$binDir/audios" -Force
           }
           if (Test-Path 'upstream-portable/share') {
             Copy-Item -Recurse 'upstream-portable/share' "$stage/share" -Force
           }
 
-          # Force portable data next to the executable.
-          Set-Content -Path "$stage/bin/__data_directory" -Value 'portable' -NoNewline -Encoding ascii
-          New-Item -ItemType Directory -Force "$stage/bin/portable" | Out-Null
+          # Force portable data storage next to the executable.
+          Set-Content -Path "$binDir/__data_directory" -Value 'portable' -NoNewline -Encoding ascii
+          New-Item -ItemType Directory -Force "$binDir/portable" | Out-Null
 
-          Get-ChildItem -Recurse $stage | Measure-Object -Property Length -Sum |
-            Select-Object Count,Sum | Format-List
+          Get-ChildItem -Recurse $stage -File | Measure-Object -Property Length -Sum |
+            Select-Object Count, Sum | Format-List
 
       - name: Smoke test
         shell: pwsh
         run: |
-          $exe = 'dist/snow-shot-lite/bin/snow_shot.exe'
-          $out = & $exe --distribution-probe 2>&1
-          Write-Host $out
-          if ($LASTEXITCODE -ne 0) { throw "distribution probe failed: $LASTEXITCODE" }
+          $exe = (Resolve-Path 'dist/snow-shot-lite/bin/snow_shot.exe').Path
+          $out = Join-Path $env:RUNNER_TEMP 'probe.json'
+          $err = Join-Path $env:RUNNER_TEMP 'probe.err'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--distribution-probe' -Wait -PassThru `
+                    -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          Get-Content $err -ErrorAction SilentlyContinue | Write-Host
+          $json = Get-Content $out -Raw -ErrorAction SilentlyContinue
+          Write-Host "probe output: $json"
+          if ($proc.ExitCode -ne 0) { throw "distribution probe exited with $($proc.ExitCode)" }
+          if (-not $json) { throw 'distribution probe produced no output' }
+          $parsed = $json | ConvertFrom-Json
+          if ($parsed.channel -ne 'standalone') { throw "unexpected channel: $($parsed.channel)" }
 
       - name: Package
         shell: pwsh

@@ -238,7 +238,7 @@ void autoSaveAfterExecutionArchivesMigrateAndRoundTrip(const QTemporaryDir& temp
         {old,
          QJsonArray{QStringLiteral("copy_scrolling_screenshot"), QStringLiteral("pin_to_screen")}},
         {QStringLiteral("screenshot/copy_after_pinning_to_screen"), true},
-        {QStringLiteral("export_tasks/pinned_copy"), QJsonArray{QStringLiteral("upload_to_cloud")}},
+        {QStringLiteral("export_tasks/pinned_copy"), QJsonArray{QStringLiteral("auto_save")}},
         {QStringLiteral("export_tasks/pinned_print"),
          QJsonArray{QStringLiteral("unsupported-task")}},
         {QStringLiteral("export_tasks/pinned_save"), QJsonArray{}}};
@@ -260,11 +260,11 @@ void autoSaveAfterExecutionArchivesMigrateAndRoundTrip(const QTemporaryDir& temp
                                       60000);
     require(store.applySnapshot(imported.values, imported.schemaVersion) &&
                 store.value(QStringLiteral("export_tasks/pinned_copy")) ==
-                    QJsonArray{QStringLiteral("upload_to_cloud")},
+                    QJsonArray{QStringLiteral("auto_save")},
             "snapshot replacement preserves the independent pinned rows");
     const auto scopedKey = storage::exportTaskScopedKey(storage::ExportTrigger::ScreenshotCopy);
     const QJsonArray selected{QStringLiteral("auto_save.normal"),
-                              QStringLiteral("upload_to_cloud.current_monitor")};
+                              QStringLiteral("auto_save.current_monitor")};
     require(store.setValues({{key, save}, {scopedKey, selected}}),
             "select all-types and scoped options together");
     const QString exported = temporary.filePath(QStringLiteral("tasks-round-trip.zip"));

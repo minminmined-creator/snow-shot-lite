@@ -4,7 +4,6 @@
 #include "palette_style_edit_test_support.h"
 #include "snow_shot/shortcuts/annotationoptionshortcut.h"
 #include "physical_key_test_support.h"
-#include "cloud_upload_test_support.h"
 #include "snow_shot/presentation/screenshotregiontypecontrol.h"
 #include "snow_shot/presentation/recordinginputs.h"
 #include "snow_shot/presentation/screenshottoolpalette.h"
@@ -3183,7 +3182,6 @@ QList<adqt::widgets::AdButton*> mainActionToolbarButtons(ScreenshotToolPalette& 
         QStringLiteral("cancel"),
         QStringLiteral("confirm"),
         QStringLiteral("print"),
-        QStringLiteral("upload-to-cloud"),
     };
     QList<adqt::widgets::AdButton*> buttons;
     for (adqt::widgets::AdButton* button : mainToolbarButtons(palette)) {
@@ -6453,11 +6451,10 @@ void pinnedActionLayoutUsesGenericStacks() {
                                       {translation}},
                                      {}};
     expected.positions.append({QStringLiteral("separator")});
-    QStringList saveStack{QStringLiteral("image-editing"), QStringLiteral("upload-to-cloud"),
-                          QStringLiteral("print"), QStringLiteral("quick-save"),
-                          QStringLiteral("save-as-file")};
+    QStringList saveStack{QStringLiteral("image-editing"), QStringLiteral("print"),
+                          QStringLiteral("quick-save"), QStringLiteral("save-as-file")};
 #ifdef Q_OS_MACOS
-    saveStack.insert(2, QStringLiteral("airdrop"));
+    saveStack.insert(1, QStringLiteral("airdrop"));
 #endif
     expected.positions.append(saveStack);
     expected.positions.append({QStringLiteral("copy")});
@@ -6761,89 +6758,18 @@ void pinnedConfirmAndSectionSeparatorsFollowCustomLayout() {
     }
 }
 
-void cloudUploadToolbarContracts() {
-    const snow_shot::storage::CloudUploadConfigurationSettings storage;
-    const auto previous = storage.settings();
-    const auto restore = qScopeGuard([&] { static_cast<void>(storage.setSettings(previous)); });
-    for (const bool pinned : {false, true}) {
-        require(storage.setSettings({}), "empty cloud toolbar configuration");
-        ScreenshotToolPalette::Options options;
-        options.showSaveButton = true;
-        options.saveButtonWithResultActions = pinned;
-        options.actionToolsLayoutKind =
-            pinned ? snow_shot::storage::ScreenshotToolbarLayoutKind::PinnedActionTools
-                   : snow_shot::storage::ScreenshotToolbarLayoutKind::ActionTools;
-        ScreenshotToolPalette palette(options);
-        palette.show();
-        QCoreApplication::processEvents();
-        adqt::widgets::AdButton* trigger = nullptr;
-        for (auto* button : mainToolbarButtons(palette))
-            if (button->property("screenshotToolbarPositionItems")
-                    .toStringList()
-                    .contains(QStringLiteral("upload-to-cloud")))
-                trigger = button;
-        require(trigger && trigger->accessibleName() == QStringLiteral("Save as file"),
-                "cloud tool retains initial Save primary action");
-        materializeLazyPopover(trigger);
-        auto* popover = popoverForTrigger(trigger);
-        auto* option = popoverButtonWithTooltip(popover, "Upload to cloud");
-        const auto* optionLayout = popover->contentWidget()->layout();
-        require(option && !option->isEnabled() &&
-                    optionLayout->indexOf(option) == optionLayout->count() - 1,
-                "cloud upload is last save-group option and disabled without credentials");
-        int requests = 0;
-        QObject::connect(&palette, &ScreenshotToolPalette::cloudUploadRequested,
-                         [&] { ++requests; });
-        require(!palette.activateScreenshotShortcut(QStringLiteral("upload_to_cloud")),
-                "unconfigured toolbar upload shortcut is disabled");
-        const auto profile = cloud_upload_tests::configuration();
-        require(storage.setSettings({{profile}, profile.id}),
-                "configure toolbar cloud destination");
-        QCoreApplication::processEvents();
-        require(option->isEnabled(), "cloud settings enable both toolbar editions");
-        option->click();
-        require(requests == 1, "cloud popover dispatches upload request once");
-        palette.setCloudUploadBusy(true);
-        require(!palette.activateScreenshotShortcut(QStringLiteral("upload_to_cloud")),
-                "busy toolbar guards upload shortcut");
-        materializeLazyPopover(trigger);
-        option = popoverButtonWithTooltip(popover, "Upload to cloud");
-        require(option && !option->isEnabled(), "busy toolbar disables cloud popover option");
-        palette.setCloudUploadBusy(false);
-        require(palette.activateScreenshotShortcut(QStringLiteral("upload_to_cloud")) &&
-                    requests == 2,
-                "cloud shortcut shares toolbar request");
-        materializeLazyPopover(trigger);
-        option = popoverButtonWithTooltip(popover, "Upload to cloud");
-        auto& language = snow_shot::presentation::LanguageManager::instance();
-        require(language.setLanguage(QStringLiteral("zh_CN")), "translate cloud toolbar");
-        QCoreApplication::processEvents();
-        require(option->accessibleName() == QString::fromUtf8("上传到云端"),
-                "materialized cloud option retranslates");
-        require(language.setLanguage(QStringLiteral("en_US")), "restore toolbar language");
-        QCoreApplication::processEvents();
-        auto redacted = profile;
-        redacted.secretAccessKey.clear();
-        require(storage.setSettings({{redacted}, redacted.id}), "redacted toolbar destination");
-        QCoreApplication::processEvents();
-        require(!palette.activateScreenshotShortcut(QStringLiteral("upload_to_cloud")),
-                "redacted destination disables upload");
-    }
-}
-
 void quickSaveStacksAndLayoutMigration() {
     using namespace snow_shot::presentation::toolbar_layout;
     using snow_shot::storage::ScreenshotToolbarLayout;
     using snow_shot::storage::ScreenshotToolbarLayoutKind;
     const auto kind = ScreenshotToolbarLayoutKind::ActionTools;
-    const QString cloud = QStringLiteral("upload-to-cloud");
     const QString print = QStringLiteral("print");
     const QString quick = QStringLiteral("quick-save");
     const QString save = QStringLiteral("save-as-file");
     const QString edit = QStringLiteral("image-editing");
-    QStringList storedSaveStack{edit, cloud, print, quick, save};
+    QStringList storedSaveStack{edit, print, quick, save};
 #ifdef Q_OS_MACOS
-    storedSaveStack.insert(2, QStringLiteral("airdrop"));
+    storedSaveStack.insert(1, QStringLiteral("airdrop"));
 #endif
     const auto positionFor = [](const ScreenshotToolbarLayout& layout,
                                 const QString& item) -> qsizetype {
@@ -7023,9 +6949,8 @@ void configurableScreenshotActionLayoutSupportsStacksHidingAndRuntimeReplacement
                       ScreenshotToolPalette::CopyAction;
     options.actionToolsLayout = snow_shot::storage::ScreenshotToolbarLayout{
         {
-            {QStringLiteral("upload-to-cloud"), QStringLiteral("record-screen"),
-             QStringLiteral("quick-save"), QStringLiteral("save-as-file"),
-             QStringLiteral("table-recognition")},
+            {QStringLiteral("record-screen"), QStringLiteral("quick-save"),
+             QStringLiteral("save-as-file"), QStringLiteral("table-recognition")},
             {QStringLiteral("barcode-recognition")},
             {QStringLiteral("text-translation"), QStringLiteral("text-recognition")},
             {QStringLiteral("pin-to-screen")},
@@ -7049,7 +6974,7 @@ void configurableScreenshotActionLayoutSupportsStacksHidingAndRuntimeReplacement
                 mixedTrigger->toolTip() == shortcutTooltip(QStringLiteral("Table recognition"),
                                                            {QStringLiteral("Ctrl+X")}) &&
                 mixedTrigger->property("screenshotToolbarPositionItems").toStringList() ==
-                    QStringList{QStringLiteral("upload-to-cloud"), QStringLiteral("record-screen"),
+                    QStringList{QStringLiteral("record-screen"),
                                 QStringLiteral("quick-save"), QStringLiteral("save-as-file"),
                                 QStringLiteral("document-recognition"),
                                 QStringLiteral("table-recognition")} &&
@@ -7194,7 +7119,7 @@ void configurableScreenshotActionLayoutSupportsStacksHidingAndRuntimeReplacement
         QStringLiteral("text-recognition"),     QStringLiteral("text-translation"),
         QStringLiteral("scrolling-screenshot"), QStringLiteral("quick-save"),
         QStringLiteral("save-as-file"),         QStringLiteral("print"),
-        QStringLiteral("upload-to-cloud"),      QStringLiteral("document-recognition"),
+        QStringLiteral("document-recognition"),
     };
     ScreenshotToolPalette::Options hiddenOptions;
     hiddenOptions.showSelectTool = true;
@@ -23197,7 +23122,6 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (application.arguments().contains(QStringLiteral("--cloud-upload-only"))) {
-        cloudUploadToolbarContracts();
         return 0;
     }
     if (application.arguments().contains(QStringLiteral("--quick-save-only"))) {
