@@ -119,56 +119,6 @@ void closeAfterNativeExport(ExportTrigger trigger, typename Service::Status succ
     waitUntil([&] { return !window.isVisible(); }, "the confirmed native export closes the pin");
 }
 
-void closeAfterUpload() {
-    cloud_upload_tests::S3Server server;
-    server.status = 403;
-    const auto profile = cloud_upload_tests::configuration(server.url());
-    const snow_shot::storage::CloudUploadConfigurationSettings cloudSettings;
-    const snow_shot::storage::ScreenshotSettings settings;
-    QTemporaryDir directory;
-    require(directory.isValid() && cloudSettings.setSettings({{profile}, profile.id}) &&
-                settings.setImageSaveDirectory(directory.path()) &&
-                settings.setAutoSaveFilenameFormat(QStringLiteral("uploaded")) &&
-                settings.setExportTasks(ExportTrigger::PinnedUpload,
-                                        ExportTask::Close | ExportTask::AutoSave),
-            "configure Close and Auto-save after manual upload");
-
-    QPointer<ScreenshotPinnedWindow> pin = new ScreenshotPinnedWindow;
-    const auto destroy = qScopeGuard([&] { delete pin.data(); });
-    auto config = cachedOcrPinConfig(nullptr);
-    config.recognitionResults = {};
-    Access::prepareReplacement(*pin, config);
-    pin->setAttribute(Qt::WA_DeleteOnClose);
-    pin->show();
-
-    const auto marker = QStringLiteral("before upload");
-    QApplication::clipboard()->setText(marker);
-    Access::uploadToCloud(*pin);
-    waitUntil(
-        [&] { return server.count == 1 && (!pin || !pin->findChild<ScreenshotCloudUploadJob*>()); },
-        "the rejected upload settles");
-    require(pin && pin->isVisible() && QApplication::clipboard()->text() == marker &&
-                QDir(directory.path()).entryList(QDir::Files).isEmpty(),
-            "an HTTP error keeps the pin open and skips upload follow-ups");
-
-    server.hold = true;
-    Access::uploadToCloud(*pin);
-    waitUntil([&] { return server.count == 2; }, "the retry reaches the server");
-    require(pin && pin->isVisible() && QApplication::clipboard()->text() == marker,
-            "an upload still awaiting confirmation keeps its pin open");
-    for (auto* socket : server.server.findChildren<QTcpSocket*>()) {
-        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        socket->disconnectFromHost();
-    }
-    waitUntil([&] { return pin.isNull(); }, "a successful manual upload closes the pin");
-    require(QApplication::clipboard()->text().startsWith(server.url()),
-            "successful upload copies its link before closing");
-    QFile saved(directory.filePath(QStringLiteral("uploaded.png")));
-    waitUntil([&] { return saved.exists(); }, "upload Auto-save survives closing the source pin");
-    require(saved.open(QIODevice::ReadOnly) && saved.readAll() == server.body,
-            "the surviving follow-up writes the uploaded image bytes");
-}
-
 void run() {
     const snow_shot::storage::PinToScreenSettings pinSettings;
     require(pinSettings.setConfirmBeforeClosingWindow(false) &&
@@ -181,6 +131,5 @@ void run() {
     closeAfterNativeExport<ScreenshotAirDropService>(ExportTrigger::PinnedAirDrop,
                                                      ScreenshotAirDropService::Status::Shared,
                                                      Access::airDrop, Access::airDropPending);
-    closeAfterUpload();
 }
 } // namespace pinned_export_close_tests

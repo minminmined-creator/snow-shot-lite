@@ -794,10 +794,6 @@ void deferredCopyRetainsItsActionTimeFrame() {
     const ClipboardRestorer restoreClipboard;
     const snow_shot::storage::ScreenshotSettings settings;
     QTemporaryDir directory;
-    cloud_upload_tests::S3Server server;
-    const snow_shot::storage::CloudUploadConfigurationSettings cloud;
-    const auto profile = cloud_upload_tests::configuration(server.url());
-    const auto previousCloud = cloud.settings();
     const auto previousDirectory = settings.imageSaveDirectory();
     const auto previousFormat = settings.imageFormat();
     const auto previousActions =
@@ -809,16 +805,13 @@ void deferredCopyRetainsItsActionTimeFrame() {
         static_cast<void>(settings.setCopyImageFileToClipboard(previousCopyFile));
         settings.setImageSaveDirectory(previousDirectory);
         settings.setImageFormat(previousFormat);
-        cloud.setSettings(previousCloud);
     });
     require(directory.isValid() && settings.setImageSaveDirectory(directory.path()) &&
                 settings.setImageFormat(QStringLiteral("png")) &&
-                cloud.setSettings({{profile}, profile.id}) &&
                 settings.setExportTasks(snow_shot::storage::ExportTrigger::PinnedCopy,
-                                        snow_shot::storage::ExportTask::AutoSave |
-                                            snow_shot::storage::ExportTask::Upload) &&
+                                        snow_shot::storage::ExportTask::AutoSave) &&
                 settings.setCopyImageFileToClipboard(false),
-            "configure live viewport auto-save and an otherwise usable cloud destination");
+            "configure live viewport auto-save");
     auto source = std::make_shared<FakeSource>();
     source->deferFrames = true;
     ScreenshotPinnedWindow window;
@@ -855,9 +848,8 @@ void deferredCopyRetainsItsActionTimeFrame() {
             return files.size() == 1 && saved.load(output.filePath(files.first()));
         },
         "live viewport auto-save commits a readable PNG");
-    require(saved.size() == copied.size() && saved.pixelColor(0, 0) == QColor(Qt::red) &&
-                server.count == 0 && !window.findChild<ScreenshotCloudUploadJob*>(),
-            "live pins save their copied frame and skip the unsupported upload");
+    require(saved.size() == copied.size() && saved.pixelColor(0, 0) == QColor(Qt::red),
+            "live pins auto-save their copied frame");
     window.closeLiveWindow();
 }
 
@@ -1273,7 +1265,7 @@ void statusAndCapabilityGates() {
     for (const QString& command :
          {QStringLiteral("destroy_window"), QStringLiteral("drawing_mode"),
           QStringLiteral("thumbnail"), QStringLiteral("hide_to_top"), QStringLiteral("print"),
-          QStringLiteral("upload_to_cloud"), QStringLiteral("copy_original_image"),
+          QStringLiteral("copy_original_image"),
           QStringLiteral("close_all"), QStringLiteral("close_others")}) {
         require(!Access::allowed(window, command),
                 "nonwhitelisted commands are rejected centrally");

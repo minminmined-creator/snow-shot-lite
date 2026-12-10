@@ -9,7 +9,6 @@
 #include "canvas_text_editing_preferences_test_support.h"
 #include "../src/app/mcp/mcppinnedstate_p.h"
 #include "../src/app/mcp/mcppinnedworkflowowners_p.h"
-#include "cloud_upload_test_support.h"
 #include "print_diagnostics_test_support.h"
 #include "snow_shot/presentation/screenshotairdropservice.h"
 #include "recognition_workbook_test_support.h"
@@ -1368,9 +1367,6 @@ class ScreenshotPinnedWindowTestAccess {
     }
     static void saveAsFile(ScreenshotPinnedWindow& window) {
         window.saveAsFile();
-    }
-    static void uploadToCloud(ScreenshotPinnedWindow& window) {
-        window.uploadToCloud();
     }
     static bool recognitionSavePending(const ScreenshotPinnedWindow& window) {
         return window.m_recognitionSavePending;
@@ -3385,8 +3381,7 @@ void pinnedToolbarLayoutReloadsAndResetsIndependently() {
     ScreenshotPinnedWindowTestAccess::applyControllerEditMode(controller, true);
     require(positions().isEmpty(), "lazy pinned toolbar must load the saved hidden layout");
     const storage::ScreenshotToolbarLayout custom{
-        {{QStringLiteral("upload-to-cloud"), QStringLiteral("copy"), QStringLiteral("save-as-file"),
-          QStringLiteral("quick-save")},
+        {{QStringLiteral("copy"), QStringLiteral("save-as-file"), QStringLiteral("quick-save")},
          {QStringLiteral("text-translation"), QStringLiteral("table-recognition")}},
         {QStringLiteral("text-recognition"), QStringLiteral("barcode-recognition"),
          QStringLiteral("convert-to-markdown"), QStringLiteral("convert-to-html"),
@@ -27968,168 +27963,6 @@ void pinnedMultiSelectionPerformance() {
 }
 } // namespace
 
-void pinnedCloudUploadHiddenToolbar() {
-    cloud_upload_tests::S3Server server;
-    server.hold = true;
-    const snow_shot::storage::CloudUploadConfigurationSettings cloudSettings;
-    const auto previous = cloudSettings.settings();
-    const auto restore =
-        qScopeGuard([&] { static_cast<void>(cloudSettings.setSettings(previous)); });
-    auto profile = cloud_upload_tests::configuration(server.url());
-    profile.publicBaseUrl = QStringLiteral("https://cdn.test/");
-    require(cloudSettings.setSettings({{profile}, profile.id}), "configure pinned cloud upload");
-    const snow_shot::storage::ScreenshotSettings exportSettings;
-    using snow_shot::storage::ExportTask;
-    using snow_shot::storage::ExportTrigger;
-    const auto previousFormat = exportSettings.imageFormat();
-    const auto previousDirectory = exportSettings.imageSaveDirectory();
-    const auto previousName = exportSettings.autoSaveFilenameFormat();
-    const auto previousUpload = exportSettings.exportTasks(ExportTrigger::PinnedUpload);
-    const auto previousCopy = exportSettings.exportTasks(ExportTrigger::PinnedCopy);
-    const auto restoreFormat = qScopeGuard([&] {
-        exportSettings.setImageFormat(previousFormat);
-        exportSettings.setImageSaveDirectory(previousDirectory);
-        exportSettings.setAutoSaveFilenameFormat(previousName);
-        exportSettings.setExportTasks(ExportTrigger::PinnedUpload, previousUpload);
-        exportSettings.setExportTasks(ExportTrigger::PinnedCopy, previousCopy);
-    });
-    QTemporaryDir saved;
-    require(saved.isValid() && exportSettings.setImageFormat(QStringLiteral("png")) &&
-                exportSettings.setImageSaveDirectory(saved.path()) &&
-                exportSettings.setAutoSaveFilenameFormat(QStringLiteral("pin")) &&
-                exportSettings.setExportTasks(ExportTrigger::PinnedUpload, ExportTask::AutoSave) &&
-                exportSettings.setExportTasks(ExportTrigger::PinnedCopy, ExportTask::Upload),
-            "configure follow-ups for pinned uploads and viewport copies");
-    ScreenshotPinnedWindow window;
-    auto config = cachedOcrPinConfig(nullptr);
-    config.recognitionResults = {};
-    ScreenshotPinnedWindowTestAccess::prepareReplacement(window, config);
-    window.show();
-    window.activateWindow();
-    window.setFocus();
-    waitForUi(30);
-    require(window.findChild<ScreenshotToolPalette*>() == nullptr,
-            "upload shortcut needs no materialized toolbar");
-    require(!ScreenshotPinnedWindowTestAccess::applyAnnotationTransaction(
-                 window,
-                 R"({"version":1,"operations":[{"type":"rectangle","bounds":[660,380,50,60]}]})")
-                 .isEmpty(),
-            "annotate pinned upload source");
-    QImage expected;
-    const auto artifact = ScreenshotPinnedWindowTestAccess::fileSave(window);
-    require(artifact->requestImage(
-                &window, [&](ScreenshotExportImageResult result) { expected = result.image; }),
-            "prepare annotated file-export reference");
-    translation_tests::waitUntil([&] { return !expected.isNull(); },
-                                 "render annotated pinned export");
-    require(expected.pixelColor(20, 20) != QColor(42, 84, 126),
-            "pinned upload fixture includes visible annotations");
-    QApplication::clipboard()->setText(QStringLiteral("before-upload"));
-    sendShortcut(window, Qt::Key_U, Qt::ControlModifier);
-    translation_tests::waitUntil([&] { return server.count == 1; },
-                                 "Ctrl+U uploads from pin with hidden toolbar");
-    sendShortcut(window, Qt::Key_U, Qt::ControlModifier);
-    waitForUi(30);
-    require(server.count == 1, "repeated upload shortcut does not create another pending request");
-    const auto actual = QImage::fromData(server.body).convertToFormat(QImage::Format_RGBA8888);
-    expected = expected.convertToFormat(QImage::Format_RGBA8888);
-    require(actual.size() == expected.size(), "uploaded annotated pin has file-export dimensions");
-    for (int y = 0; y < expected.height(); ++y)
-        require(std::memcmp(actual.constScanLine(y), expected.constScanLine(y),
-                            static_cast<size_t>(expected.width()) * 4) == 0,
-                "upload pin with committed annotations using file-export pixels");
-    // Complete the server-held request and verify clipboard and source lifetime.
-    for (auto* socket : server.server.findChildren<QTcpSocket*>()) {
-        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        socket->disconnectFromHost();
-    }
-    translation_tests::waitUntil(
-        [&] {
-            return QApplication::clipboard()->text().startsWith(
-                QStringLiteral("https://cdn.test/"));
-        },
-        "successful pin upload copies permanent link");
-    QFile exact(saved.filePath(QStringLiteral("pin.png")));
-    translation_tests::waitUntil([&] { return exact.exists(); },
-                                 "auto-save follows a confirmed pinned upload");
-    require(exact.open(QIODevice::ReadOnly) && exact.readAll() == server.body,
-            "pinned auto-save preserves uploaded bytes");
-    require(window.isVisible(), "cloud upload keeps pinned window open");
-    require(cloudSettings.setSettings({}), "clear cloud destination");
-    sendShortcut(window, Qt::Key_U, Qt::ControlModifier);
-    waitForUi(30);
-    require(server.count == 1, "unconfigured upload shortcut performs no request");
-    require(cloudSettings.setSettings({{profile}, profile.id}),
-            "restore upload destination for cancellation");
-    QApplication::clipboard()->setText(QStringLiteral("cancelled-upload"));
-    sendShortcut(window, Qt::Key_U, Qt::ControlModifier);
-    translation_tests::waitUntil([&] { return server.count == 2; },
-                                 "start upload before replacing pin");
-    auto* pending = window.findChild<ScreenshotCloudUploadJob*>();
-    require(pending, "pin owns pending upload");
-    const auto path = pending->preparedPath();
-    ScreenshotClipboardContent replacement;
-    replacement.image = expected;
-    require(ScreenshotPinnedWindowTestAccess::replace(window, std::move(replacement)),
-            "replace pinned content during upload");
-    translation_tests::waitUntil([&] { return !QFileInfo::exists(path); },
-                                 "replacement cancels and cleans upload");
-    require(QApplication::clipboard()->text() == QStringLiteral("cancelled-upload"),
-            "replacement suppresses stale clipboard publication");
-    ScreenshotPinnedWindowTestAccess::copyOriginalContent(window);
-    translation_tests::waitUntil([&] { return !exportedClipboardImage().isNull(); },
-                                 "original content copies its image directly");
-    require(!window.findChild<ScreenshotCloudUploadJob*>() && server.count == 2,
-            "copy original content skips configured viewport-copy tasks");
-    ScreenshotPinnedWindowTestAccess::copyCurrentViewport(window);
-    translation_tests::waitUntil([&] { return server.count == 3; },
-                                 "viewport copy starts a background upload");
-    pending = window.findChild<ScreenshotCloudUploadJob*>();
-    require(pending, "closing pin owns its follow-up upload");
-    const auto closingPath = pending->preparedPath();
-    const auto copied = exportedClipboardImage();
-    window.close();
-    translation_tests::waitUntil([&] { return !QFileInfo::exists(closingPath); },
-                                 "closing pin cancels its background upload");
-    require(!copied.isNull() && exportedClipboardImage() == copied &&
-                QDir(saved.path()).entryList(QDir::Files).size() == 1,
-            "background upload does not publish a link or trigger post-upload tasks");
-
-    const snow_shot::storage::PinToScreenSettings pinSettings;
-    const auto restoreClose = qScopeGuard([&, old = pinSettings.confirmBeforeClosingWindow()] {
-        pinSettings.setConfirmBeforeClosingWindow(old);
-    });
-    require(pinSettings.setConfirmBeforeClosingWindow(false) &&
-                exportSettings.setAutoSaveFilenameFormat(QStringLiteral("copy-close")) &&
-                exportSettings.setExportTasks(ExportTrigger::PinnedCopy,
-                                              ExportTask::AutoSave | ExportTask::Upload),
-            "enable auto-save and upload for copy and close");
-    QPointer<ScreenshotPinnedWindow> closingPin = new ScreenshotPinnedWindow;
-    ScreenshotPinnedWindowTestAccess::prepareReplacement(*closingPin, config);
-    closingPin->setAttribute(Qt::WA_DeleteOnClose);
-    closingPin->show();
-    ScreenshotPinnedWindowTestAccess::copyCurrentAndClose(*closingPin);
-    translation_tests::waitUntil([&] { return closingPin.isNull() && server.count == 4; },
-                                 "committed copy uploads after its source pin closes");
-    QFile autoSaved(saved.filePath(QStringLiteral("copy-close.png")));
-    translation_tests::waitUntil([&] { return autoSaved.exists(); },
-                                 "copy and close finishes its auto-save");
-    require(autoSaved.open(QIODevice::ReadOnly) && autoSaved.readAll() == server.body,
-            "copy and close saves and uploads the same image");
-    auto* upload = qApp->findChild<ScreenshotCloudUploadJob*>();
-    require(upload, "the upload survives deletion of its source");
-    bool uploaded = false;
-    QObject::connect(upload, &ScreenshotCloudUploadJob::finished, &server,
-                     [&](const ScreenshotCloudUploadResult& result) {
-                         uploaded = result.status == ScreenshotCloudUploadResult::Status::Succeeded;
-                     });
-    for (auto* socket : server.server.findChildren<QTcpSocket*>()) {
-        socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        socket->disconnectFromHost();
-    }
-    translation_tests::waitUntil([&] { return uploaded; }, "the follow-up upload completes");
-}
-
 void pinnedToolbarAnchorsToContentOffscreen() {
     using Access = ScreenshotPinnedWindowTestAccess;
     using snow_shot::presentation::pinnedLogicalRect;
@@ -30446,10 +30279,6 @@ int main(int argc, char* argv[]) {
         }
         if (app.arguments().contains(QStringLiteral("--multi-selection-performance-only"))) {
             pinnedMultiSelectionPerformance();
-            return 0;
-        }
-        if (app.arguments().contains(QStringLiteral("--cloud-upload-only"))) {
-            pinnedCloudUploadHiddenToolbar();
             return 0;
         }
         if (app.arguments().contains(QStringLiteral("--airdrop-only"))) {

@@ -32,7 +32,6 @@
 #include <QFileDialog>
 #include "snow_shot/presentation/screenshotprintservice.h"
 #include "snow_shot/presentation/screenshotairdropservice.h"
-#include "cloud_upload_test_support.h"
 #include <QDir>
 #include <QUuid>
 #include "snow_shot/presentation/screenshotclipboardcontent.h"
@@ -556,8 +555,6 @@ void verifyRecognitionOverlayViewport() {
             "configure recognition image export for the pixel fixture");
 
     const snow_shot::storage::ScreenshotSettings output;
-    const snow_shot::storage::CloudUploadConfigurationSettings cloud;
-    const auto previousCloud = cloud.settings();
     const auto previousDirectory = output.imageSaveDirectory();
     const auto previousFormat = output.imageFormat();
     const auto previousName = output.autoSaveFilenameFormat();
@@ -565,15 +562,11 @@ void verifyRecognitionOverlayViewport() {
         output.setImageSaveDirectory(previousDirectory);
         output.setImageFormat(previousFormat);
         output.setAutoSaveFilenameFormat(previousName);
-        cloud.setSettings(previousCloud);
     });
     QTemporaryDir directory;
-    cloud_upload_tests::S3Server server;
-    const auto profile = cloud_upload_tests::configuration(server.url());
     require(directory.isValid() && output.setImageSaveDirectory(directory.path()) &&
-                output.setImageFormat(QStringLiteral("png")) &&
-                cloud.setSettings({{profile}, profile.id}),
-            "configure isolated recognition image destinations");
+                output.setImageFormat(QStringLiteral("png")),
+            "configure an isolated recognition image destination");
 
     DeferredOcr provider;
     QImage printed;
@@ -698,11 +691,9 @@ void verifyRecognitionOverlayViewport() {
     require(aligned(), "Fit keeps the overlay aligned");
     const QImage saved = save(QStringLiteral("recognized"));
     invoke([&] { window.palette()->printRequested(); });
-    invoke([&] { window.palette()->cloudUploadRequested(); });
     require(printed.size() == window.document()->image().size() &&
-                printed == ScreenshotPrintService::opaqueImage(saved) &&
-                printed == ScreenshotPrintService::opaqueImage(QImage::fromData(server.body)),
-            "save, print and upload receive the same recognition pixels at document resolution");
+                printed == ScreenshotPrintService::opaqueImage(saved),
+            "save and print receive the same recognition pixels at document resolution");
 #ifdef Q_OS_MACOS
     require(window.palette()->findChild<QWidget*>(QStringLiteral("screenshotAirDropButton")),
             "Image Editing exposes AirDrop on macOS");
@@ -2868,16 +2859,9 @@ void runImageEditingTests() {
     require(outputSucceeded && outputs.dirty() && outputs.document()->undo() &&
                 outputs.document()->checkpoint() == submittedCheckpoint && !outputs.dirty(),
             "print completion saves its snapshot and preserves later edits");
-    require(outputs.document()->crop(Axis::Rows, 1, 2), "upload failure fixture");
-    outputs.palette()->cloudUploadRequested();
-    awaitCondition([&] { return outputCount == 5; }, "unconfigured upload completes");
-    require(!outputSucceeded && outputs.dirty() && outputs.modal()->isOpen(),
-            "unavailable upload preserves the editing session");
-    require(statusMessage(outputs) &&
-                statusMessage(outputs)->type() == adqt::widgets::AdMessage::Type::Error,
-            "failed image export replaces the spinner with an error message");
+    require(outputs.document()->crop(Axis::Rows, 1, 2), "drawing Quick Save fixture");
     outputs.palette()->quickSaveRequested();
-    awaitCondition([&] { return outputCount == 6; }, "drawing Quick Save completes");
+    awaitCondition([&] { return outputCount == 5; }, "drawing Quick Save completes");
     require(outputSucceeded && !outputs.dirty() && outputs.modal()->isOpen(),
             "drawing Quick Save saves the current checkpoint without closing");
     static_cast<void>(exportSettings.setImageSaveDirectory(oldDirectory));
