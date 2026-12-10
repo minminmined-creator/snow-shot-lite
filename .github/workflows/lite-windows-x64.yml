@@ -183,17 +183,20 @@ jobs:
       - name: Build snow_shot and snow-shot-mcp
         shell: pwsh
         run: |
-          # One invocation keeps a single MSBuild graph; two calls duplicate the restore.
-          cmake --build build/lite --config Release --target snow_shot snow_shot_mcp --parallel
+          # snow_shot_mcp is a Cargo target, so it has no .vcxproj: asking for both in
+          # one invocation makes CMake look for snow_shot_mcp.vcxproj and fail.
+          cmake --build build/lite --config Release --target snow_shot --parallel
           if ($LASTEXITCODE -ne 0) {
             # MSBuild aborts dependents as soon as a library fails, so the application's own
             # translation units never compile. Re-run with project references disabled to
             # harvest every remaining compile error in a single round.
             Write-Warning 'primary build failed; collecting application compile errors'
-            cmake --build build/lite --config Release --target snow_shot snow_shot_mcp --parallel `
+            cmake --build build/lite --config Release --target snow_shot --parallel `
               -- /p:BuildProjectReferences=false
             throw 'build failed'
           }
+          cmake --build build/lite --config Release --target snow_shot_mcp --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'the MCP helper failed to build' }
 
       - name: Stage portable package
         shell: pwsh
