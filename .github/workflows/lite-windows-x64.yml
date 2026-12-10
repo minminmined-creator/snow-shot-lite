@@ -190,7 +190,7 @@ jobs:
             # translation units never compile. Re-run with project references disabled to
             # harvest every remaining compile error in a single round.
             Write-Warning 'primary build failed; collecting application compile errors'
-            cmake --build build/lite --config Release --target snow_shot --parallel `
+            cmake --build build/lite --config Release --target snow_shot snow_shot_mcp --parallel `
               -- /p:BuildProjectReferences=false
             throw 'build failed'
           }

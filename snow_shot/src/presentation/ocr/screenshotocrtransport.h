@@ -300,13 +300,6 @@ class ScreenshotOcrTransport final : public QObject {
         QJsonObject fields{{QStringLiteral("child_pid"), m_childPid}};
         const auto category = QStringLiteral("snow_shot.ocr");
         auto& logger = diagnostics::DiagnosticsService::instance();
-        if (const auto status = diagnostics::childCrashRegistrationStatus(message);
-            !status.isEmpty()) {
-            fields.insert(QStringLiteral("status"), status.toString());
-            logger.record(status == u"registered" ? QtInfoMsg : QtWarningMsg, category,
-                          QStringLiteral("ocr.crash_capture"), {}, fields);
-            return;
-        }
         if (const auto reason = diagnostics::childFatalReason(message); !reason.isEmpty()) {
             m_fatalReason = reason.toString();
             fields.insert(QStringLiteral("reason"), m_fatalReason);

@@ -208,7 +208,7 @@ class ScreenshotOcrRecognitionService::Impl final {
             return token;
         }
         if (job->request.priority == ScreenshotOcrRequestPriority::Interactive)
-            prepareForInteractiveUse(*job);
+            prepareForInteractiveUse();
         if (m_sessionState == SessionState::Failed)
             m_sessionState = SessionState::Empty;
         if (!screenshotOcrImageWithinPixelLimit(job->imageSize)) {
@@ -339,7 +339,7 @@ class ScreenshotOcrRecognitionService::Impl final {
         it.value()->request.priority = priority;
         if (priority == ScreenshotOcrRequestPriority::Interactive) {
             it.value()->request.retainProcessThroughCompletion = true;
-            prepareForInteractiveUse(*it.value());
+            prepareForInteractiveUse();
         }
         scheduleReconcile();
         return true;
@@ -461,12 +461,7 @@ class ScreenshotOcrRecognitionService::Impl final {
         std::optional<ScreenshotOcrRecognitionResult> result;
     };
 
-    void prepareForInteractiveUse(const Job& job) {
-        rearmResidency();
-        if (!job.paragraph && !job.request.renderOnly &&
-            screenshotOcrImageWithinPixelLimit(job.imageSize))
-            prepareDeferredModelForUse();
-    }
+    void prepareForInteractiveUse() { rearmResidency(); }
 
     std::shared_ptr<Job> makeJob(RequestToken token, ScreenshotOcrRequest request,
                                  QObject* receiver, Completion completion) {

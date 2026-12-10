@@ -745,12 +745,7 @@ class SettingsPageWidget::Impl {
                             return;
                         }
                         auto* control = createSettingsCustomWidget(
-                            payload.renderer, registry, definition, runtimeSession, list, [this] {
-                                settings::SettingsCommand command;
-                                command.kind = settings::SettingsCommandKind::Navigate;
-                                command.location = {QStringLiteral("account"), {}, {}};
-                                emit q.commandRequested(command);
-                            });
+                            payload.renderer, registry, definition, runtimeSession, list);
                         Q_ASSERT(control != nullptr);
                         if (control == nullptr) {
                             return;
