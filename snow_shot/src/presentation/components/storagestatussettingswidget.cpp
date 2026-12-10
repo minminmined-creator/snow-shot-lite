@@ -312,10 +312,8 @@ void StorageStatusSettingsWidget::syncStatus(const snow_shot::storage::StorageSt
     m_diagnosticsValue->setText(formattedBytes(usage.diagnosticsBytes));
     m_logLocationValue->setText(
         status.diagnostics.directory.isEmpty() ? tr("Unavailable") : status.diagnostics.directory);
-    QString diagnosticsState = !status.diagnostics.loggingAvailable ? tr("File logging unavailable")
-                               : status.diagnostics.crashCaptureAvailable
-                                   ? tr("File logging and crash capture active")
-                                   : tr("File logging active; crash capture unavailable");
+    QString diagnosticsState =
+        status.diagnostics.loggingAvailable ? tr("File logging active") : tr("File logging unavailable");
     if (!status.diagnostics.fallbackReason.isEmpty())
         diagnosticsState += u'\n' + QCoreApplication::translate(
                                         "DiagnosticsService",

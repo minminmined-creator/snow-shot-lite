@@ -1,4 +1,5 @@
 #include "snow_shot/app/distribution.h"
+#include "snow_shot/platform/applicationqos.h"
 #include "snow_shot/runtime/runtimeactivitytracker.h"
 #include "snow_shot/presentation/screenshotocrassets.h"
 #include "screenshotocrprotocol.h"
