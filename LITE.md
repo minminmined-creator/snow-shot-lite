@@ -1,4 +1,4 @@
-# Snow Shot Lite
+# Snow Shot Lite Local
 
 Green, slim, offline-first fork of [Snow Shot](https://github.com/mg-chao/snow-shot) (GPL-3.0-or-later).
 Built from `mg-chao/snow-shot` v1.8.2 source.
@@ -83,7 +83,7 @@ vcpkg 二进制缓存约 1.4 GB：缓存命中且开 LTO 时一轮 CI 约 50–6
 - 剪裁 DLL 已验证过不可行：包内 38 个 DLL 全部落在导入闭包内，能砍的只有 0.3 MB，不值得冒动态加载风险。
 - 上游测试套件默认关闭（`SNOW_APPS_BUILD_TESTS=OFF`）：部分用例针对已删除的更新器/账号/云上传模块，
   需要逐个剥离后才能重新打开。
-- 本 fork 不发布二进制、不签名，构建产物仅供自用。
+- 二进制从 [Releases](https://github.com/minminmined-creator/snow-shot-lite-local/releases) 取（仓库里只有源码，未签名）。
 - 与上游无更新关系，不接收上游 rebase；需要跟进上游改动时人工比对。
 
 
