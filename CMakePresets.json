@@ -471,8 +471,8 @@
                 "SNOW_APPS_RELEASE_STATIC": "OFF",
                 "SNOW_APPS_QT_STATIC": "OFF",
                 "SNOW_APPS_STRICT_COMPILE": "OFF",
-                "CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE": "OFF",
-                "SNOW_APPS_ENABLE_RELEASE_OPTIMIZATION": "OFF",
+                "CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE": "ON",
+                "SNOW_APPS_ENABLE_RELEASE_OPTIMIZATION": "ON",
                 "SNOW_APPS_ENABLE_RELEASE_SIZE_OPTIMIZATION": "OFF",
                 "SNOW_IMAGE_PROFILE": "redistributable",
                 "SNOW_IMAGE_DEFAULT_LINKAGE": "static"
