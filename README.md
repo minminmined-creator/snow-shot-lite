@@ -1,146 +1,50 @@
-<div align="center">
-  <a href="https://snowshot.top">
-    <img src="docs/images/readme/snow-shot-poster-en.svg" width="100%" alt="Snow Shot's main window and tools for screenshot annotation, pinning content to the screen, text recognition, and screen recording">
-  </a>
+# Snow Shot Lite
 
-  <p>
-    Snow Shot is a free, open-source screenshot and screen recording tool for Windows and macOS.
-    Take scrolling screenshots, annotate images, extract text, and pin content above other windows.
-  </p>
+Snow Shot 的**绿色瘦身 fork**，基于上游 [mg-chao/snow-shot](https://github.com/mg-chao/snow-shot) v1.8.2 源码裁剪。
+上游是免费开源的截图/录屏工具（GPL-3.0）；本仓库只是个人自用的裁剪版本，**不代表上游**，也不提供上游支持。
 
-  <p>
-    <a href="https://snowshot.top"><strong>Website</strong></a> ·
-    <a href="https://github.com/mg-chao/snow-shot/releases"><strong>Download</strong></a> ·
-    <a href="https://github.com/mg-chao/snow-shot/issues">Report an issue</a> ·
-    English · <a href="README.zh-CN.md">简体中文</a>
-  </p>
+## 和上游的区别
 
-  <p>
-    <a href="https://github.com/mg-chao/snow-shot/releases"><img src="https://img.shields.io/github/v/release/mg-chao/snow-shot?style=flat-square&amp;color=9254DE&amp;logo=github&amp;label=release" alt="Latest release"></a>
-    <a href="https://github.com/mg-chao/snow-shot/releases"><img src="https://img.shields.io/github/downloads/mg-chao/snow-shot/total?style=flat-square&amp;color=1677FF&amp;label=downloads" alt="Total GitHub release downloads"></a>
-    <a href="https://github.com/mg-chao/snow-shot/stargazers"><img src="https://img.shields.io/github/stars/mg-chao/snow-shot?style=flat-square&amp;color=B88718&amp;label=stars" alt="GitHub stars"></a>
-    <a href="https://github.com/mg-chao/snow-shot/commits"><img src="https://img.shields.io/github/last-commit/mg-chao/snow-shot?style=flat-square&amp;color=389E8D&amp;label=last%20commit" alt="Latest commit"></a>
-    <a href="snow_shot/COPYRIGHT"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-81B950?style=flat-square" alt="GPL-3.0-or-later license"></a>
-  </p>
-</div>
+删掉的都是「常驻后台」或「依赖官方服务器」的部分：
 
-## ✨ Features
+- **自动更新**：Qt `UpdateService`、Rust updater 助手、GitHub/Gitee feed、macOS Sparkle
+- **账号与充值**：登录、credits、交易流水、微信小程序充值、云设置同步
+- **官方云服务**：`snowshot.top` 全部端点、`snow-shot:vision` 专属模型
+- **S3 云上传**：AWS4 签名直传
+- **崩溃上报**：Crashpad（只保留本地运行日志与诊断导出）
+- **OCR 在线下载**：模型改为随包分发、纯本地加载
 
-- 📸 **Capture what matters.** Select a region, capture the focused window or current monitor, set a delay, or take a scrolling screenshot.
-- ✏️ **Make your point.** Add arrows, shapes, text, numbered steps, highlights, blur, and more. Edit existing images with the same drawing tools.
-- 📌 **Keep references close.** Pin images and clipboard content above other windows, then organize and restore your pins.
-- 🔎 **Turn pixels into text.** Extract text with local OCR and read QR codes. Optional online services add translation, table recognition, and AI conversion.
-- 🎬 **Show how it works.** Record your screen, include system or microphone audio, and export video or GIF, APNG, and WebP animations.
-- 🧩 **Finish the picture.** Stitch images, split them into pieces, or sketch on a full-screen canvas.
-- 🎨 **Make it yours.** Customize shortcuts, toolbars, themes, and export preferences. Use the interface in English, Simplified Chinese, or Traditional Chinese.
-- 🔌 **Connect your workflow.** Enable MCP integration to let a compatible AI client use supported Snow Shot tools.
+保留：截图标注 / 滚动长截图 / 贴图 / 录屏 / 拼图·分割·画布 / 图片压缩，
+以及完整的**免费识别路径**——本地离线 PP-OCRv6、本地二维码、B 站免费翻译、自定义 AI 与翻译 API、MCP。
 
-<a id="download"></a>
+⚠️ 因为官方通道被移除，**表格识别、公式识别、AI 转换只支持你自己配置的视觉模型**；
+文档识别依赖官方服务端，本版本直接用不了。
 
-## 📦 Download and install
+## 下载
 
-[![WinGet](https://img.shields.io/badge/WinGet-0078D4?style=flat-square)](docs/snow-shot-releases.md#winget)
-[![Scoop](https://img.shields.io/badge/Scoop-2E8B57?style=flat-square)](docs/snow-shot-releases.md#scoop)
-[![Homebrew](https://img.shields.io/badge/Homebrew-B88718?style=flat-square&logo=homebrew&logoColor=white)](docs-macos-build.md#homebrew-installation)
+见 [Releases](https://github.com/minminmined-creator/snow-shot-lite/releases)。
+`*-portable.zip` 解包即用，无需安装：数据（配置、历史、贴图）写在自己目录的 `bin/portable/` 里，
+不碰 `%APPDATA%`，删目录即卸载。
 
-Get Snow Shot from [GitHub Releases](https://github.com/mg-chao/snow-shot/releases).
-Choose a package for your operating system and processor.
+## 构建
 
-| Platform                              | Installation options |
-| ------------------------------------- | -------------------- |
-| **Windows · x64 / ARM64**             | Installer or portable ZIP. The full edition's offline installer includes the default OCR resources. |
-| **macOS 15+ · Apple Silicon / Intel** | DMG or Homebrew. Check the release for available architectures. |
+Windows x64 + MSVC + **动态** Qt 6.12（不源码自建静态 Qt）。GitHub Actions 一轮约 28 分钟：
 
-<details>
-<summary><strong>Windows · WinGet</strong></summary>
-
-```powershell
-winget install --exact --id mg-chao.snow-shot --source winget
+```
+.github/workflows/lite-windows-x64.yml   →  snow-shot-lite-windows-x64-portable.zip
+CMakePresets.json                        →  snow-shot-msvc-lite-dynamic
 ```
 
-The package includes the default OCR resources. Published beta releases may also appear in the WinGet catalog.
-See [WinGet installation and updates](docs/snow-shot-releases.md#winget).
+踩过的坑、打包细节、验证方法见 [LITE.md](LITE.md)。
 
-</details>
+## 已知差异
 
-<details>
-<summary><strong>Windows · Scoop</strong></summary>
+- 包比官方版大（190 MB vs 154 MB）：官方静态链接 Qt/CRT，本版动态链接、运行时以 DLL 随包分发；
+  换来的是 CI 半小时而不是数小时。
+- 本版构建关闭了 LTO/IP0，性能略低于官方 release 构建。
+- 未签名；仅供自用。
+- 与上游无同步关系，不接收上游 rebase。
 
-Install the Windows x64 portable edition from the official Extras bucket.
+## 许可
 
-```powershell
-scoop bucket add extras
-scoop install extras/snowshot
-```
-
-To update, quit Snow Shot and run `scoop update snowshot`. Scoop preserves your settings and history
-when you update or perform a standard uninstall.
-See [Scoop installation and updates](docs/snow-shot-releases.md#scoop).
-
-</details>
-
-<details>
-<summary><strong>macOS · Homebrew</strong></summary>
-
-```sh
-brew update
-brew install --cask mg-chao/tap/snow-shot
-```
-
-To update, quit Snow Shot and run `brew upgrade --cask snow-shot`.
-
-</details>
-
-<details>
-<summary><strong>Snow Shot or Snow Shot Mini?</strong></summary>
-
-**Snow Shot** includes the full toolkit. **Snow Shot Mini** keeps capture, annotation,
-pinning, recording, and manual text recognition, with OCR models downloaded on demand.
-Mini omits QR, table, Markdown, HTML, LaTeX, translation, Extended Features, and API Configuration.
-
-Mini is available for Windows and Apple Silicon Macs. Its text-recognition toolbar
-button is hidden by default, and automatic recognition of pinned content is off.
-See [edition details](docs/snow-shot-releases.md#snow-shot-mini-paired-releases).
-
-</details>
-
-## 🚀 Get started
-
-1. **Set your shortcut.** In **Global shortcuts**, choose a capture action and assign a key combination.
-2. **Select and refine.** Capture a region, add annotations, or run text recognition.
-3. **Keep it moving.** Copy the result, save it, or pin it beside your work. Use screen recording when a still image is not enough.
-
-## 🛠 Development
-
-Snow Shot is built with **C++ / Qt and Rust**.
-
-```sh
-git clone --recurse-submodules https://github.com/mg-chao/snow-shot.git
-cd snow-shot
-```
-
-The [development guide](docs/development.md) covers platform setup, build commands,
-focused validation, and the OCR submodule. See also the [macOS](docs-macos-build.md)
-and [Windows ARM64](docs-windows-arm64-build.md) guides.
-
-## 🤝 Contributing
-
-Found a bug? [Open an issue](https://github.com/mg-chao/snow-shot/issues) with your
-OS, Snow Shot version, and steps to reproduce it.
-
-Only bug-fix PRs are reviewed. For a new feature or enhancement, discuss it with the
-community first to agree on the next steps. Read [CONTRIBUTING.md](CONTRIBUTING.md) and
-[AGENTS.md](AGENTS.md) before making changes.
-
-[![LINUX DO community](https://img.shields.io/badge/LINUX%20DO-Community-1677FF?style=flat-square)](https://linux.do)
-
-## 🙏 Acknowledgments
-
-Thanks to Bilibili for providing its free translation API, [Index Translate](https://index-translate.bilibili.com/).
-
-## 📄 License
-
-Snow Shot is licensed under [GPL-3.0-or-later](snow_shot/COPYRIGHT).
-Components and bundled dependencies retain their respective licenses; see the
-[repository license scope](LICENSE.md) and
-[third-party notices](snow_shot/THIRD_PARTY_NOTICES.md).
+继承上游 **GPL-3.0-or-later**。上游版权归 mg-chao 及贡献者所有。
