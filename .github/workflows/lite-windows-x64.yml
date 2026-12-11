@@ -228,8 +228,9 @@ jobs:
           # Let windeployqt resolve the Qt runtime instead of guessing DLL names.
           $windeployqt = Join-Path $env:QT_DEPLOY_DIR 'windeployqt.exe'
           if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
-          & $windeployqt --release --no-translations --no-system-d3d-compiler `
-                         --no-opengl-sw --no-quick-import --dir $binDir (Join-Path $binDir 'snow_shot.exe')
+          & $windeployqt --release --compiler-runtime --no-translations `
+                         --no-system-d3d-compiler --no-opengl-sw --no-quick-import `
+                         --dir $binDir (Join-Path $binDir 'snow_shot.exe')
           if ($LASTEXITCODE -ne 0) { throw "windeployqt failed: $LASTEXITCODE" }
 
           # Native media/codec DLLs come from the dynamic triplet's installed tree.
@@ -265,6 +266,12 @@ jobs:
 
           Get-ChildItem -Recurse $stage -File | Measure-Object -Property Length -Sum |
             Select-Object Count, Sum | Format-List
+
+      - name: Verify package imports
+        shell: pwsh
+        run: |
+          # STATUS_DLL_NOT_FOUND does not name the module, so resolve imports first.
+          python scripts/lite-check-imports.py dist/snow-shot-lite/bin
 
       - name: Smoke test
         shell: pwsh
