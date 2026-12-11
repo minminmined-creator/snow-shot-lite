@@ -156,11 +156,18 @@ jobs:
           # CMake re-parses these as part of a semicolon list, so a literal backslash
           # turns into an invalid escape such as '\Q'. Publish forward slashes only.
           $qt6Dir = $qt6Config.Directory.FullName.Replace('\', '/')
-          $prefix = (Split-Path (Split-Path $qt6Dir -Parent) -Parent).Replace('\', '/')
+          # Locate the toolkit by its payload instead of counting directory levels: the
+          # extracted tree may or may not repeat the version folder.
+          $windeploy = Get-ChildItem -Path $qtRoot -Recurse -Depth 6 -Filter 'windeployqt.exe' |
+                         Select-Object -First 1
+          if (-not $windeploy) { throw 'windeployqt.exe not found in the extracted Qt kit' }
+          $qtBin = $windeploy.Directory.FullName.Replace('\', '/')
+          $prefix = (Split-Path $qtBin -Parent).Replace('\', '/')
           Write-Host "Qt6 config: $qt6Dir"
           Write-Host "Qt prefix : $prefix"
           "CMAKE_PREFIX_PATH=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "Qt6_DIR=$qt6Dir"           | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "QT_DEPLOY_DIR=$qtBin"      | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-ChildItem $prefix | Select-Object Name
 
       - name: Configure
@@ -219,7 +226,7 @@ jobs:
           Copy-Item $mcp.FullName $binDir
 
           # Let windeployqt resolve the Qt runtime instead of guessing DLL names.
-          $windeployqt = Join-Path $env:CMAKE_PREFIX_PATH 'bin/windeployqt.exe'
+          $windeployqt = Join-Path $env:QT_DEPLOY_DIR 'windeployqt.exe'
           if (-not (Test-Path $windeployqt)) { throw "windeployqt not found at $windeployqt" }
           & $windeployqt --release --no-translations --no-system-d3d-compiler `
                          --no-opengl-sw --no-quick-import --dir $binDir (Join-Path $binDir 'snow_shot.exe')
