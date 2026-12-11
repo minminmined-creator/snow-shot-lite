@@ -39,9 +39,9 @@ CMakePresets.json                        →  snow-shot-msvc-lite-dynamic
 
 ## 已知差异
 
-- 包比官方版大（190 MB vs 154 MB）：官方静态链接 Qt/CRT，本版动态链接、运行时以 DLL 随包分发；
-  换来的是 CI 半小时而不是数小时。
-- 本版构建关闭了 LTO/IPO，性能略低于官方 release 构建。
+- 包 162 MB（官方 154 MB）：官方静态链接 Qt/CRT，本版动态链接、运行时以 DLL 随包分发；
+  换来的是 CI 半小时到一小时，而不是数小时。
+- 本版开启 LTO/IPO 与官方 release 同级优化，`snow_shot.exe` 39.7 MB（未开 LTO 时 67.4 MB）。
 - 未签名；仅供自用。
 - 与上游无同步关系，不接收上游 rebase。
 
