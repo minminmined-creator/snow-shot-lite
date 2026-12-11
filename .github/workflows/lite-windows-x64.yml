@@ -237,7 +237,7 @@ jobs:
           # executable in the build tree, not in the vcpkg install.
           $ownDlls = Get-ChildItem -Path 'build/lite' -Recurse -Filter '*.dll' |
                        Where-Object {
-                         $_.FullName -match '\Release\' -and
+                         $_.FullName -like '*\Release\*' -and
                          $_.FullName -notmatch 'vcpkg_installed|cargo'
                        }
           if ($ownDlls) {
