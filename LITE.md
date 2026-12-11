@@ -58,9 +58,9 @@ CI 每轮做这些事（缺一步都会失败）：
    冒烟测试只报 `0xC0000135`（找不到 DLL）不报名字，这一步负责点名。
 8. 冒烟：`snow_shot.exe --distribution-probe` 必须输出 `"channel":"standalone"` 且退出码 0。
 
-vcpkg 二进制缓存约 1.4 GB，缓存命中后一轮 CI 约 28 分钟（缓存未命中要再多 40 分钟编依赖）。
+vcpkg 二进制缓存约 1.4 GB：缓存命中且开 LTO 时一轮 CI 约 50–60 分钟（`/LTCG` 在链接期重做全局代码生成，比不开 LTO 的 28 分钟长一倍，换来 exe 从 67.4 MB 降到 39.7 MB）；缓存未命中要再多 40 分钟编依赖。
 
-产出 `snow-shot-lite-windows-x64-portable.zip`（约 92 MB），解包后 68 个文件 / 190 MB，含
+产出 `snow-shot-lite-windows-x64-portable.zip`（约 83 MB），解包后 69 个文件 / 162 MB，含
 `bin/snow_shot.exe`、`bin/snow-shot-mcp.exe`、`bin/assets/ocr`、`bin/assets/qrcode`、`bin/audios`、
 `bin/__data_directory`（强制便携，数据写在自己目录里）、`share/snow-shot/licenses`。
 
@@ -78,8 +78,9 @@ vcpkg 二进制缓存约 1.4 GB，缓存命中后一轮 CI 约 28 分钟（缓�
 
 ## 已知限制
 
-- 包比官方版大一档（190 MB vs 154 MB）：官方用静态 Qt/静态 CRT，本版是动态链接，
-  Qt 与 vcpkg 运行时以 DLL 形式随包分发；换来的是一轮 CI 只需半小时而不是数小时。
+- 包 162 MB（官方 154 MB）：官方用静态 Qt/静态 CRT，本版是动态链接，
+  Qt 与 vcpkg 运行时以 DLL 形式随包分发；换来的是一轮 CI 只需一小时而不是数小时。
+- 剪裁 DLL 已验证过不可行：包内 38 个 DLL 全部落在导入闭包内，能砍的只有 0.3 MB，不值得冒动态加载风险。
 - 上游测试套件默认关闭（`SNOW_APPS_BUILD_TESTS=OFF`）：部分用例针对已删除的更新器/账号/云上传模块，
   需要逐个剥离后才能重新打开。
 - 本 fork 不发布二进制、不签名，构建产物仅供自用。
