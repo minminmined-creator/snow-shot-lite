@@ -233,6 +233,18 @@ jobs:
                          --dir $binDir (Join-Path $binDir 'snow_shot.exe')
           if ($LASTEXITCODE -ne 0) { throw "windeployqt failed: $LASTEXITCODE" }
 
+          # The project's own shared libraries (the image codec backend) live beside the
+          # executable in the build tree, not in the vcpkg install.
+          $ownDlls = Get-ChildItem -Path 'build/lite' -Recurse -Filter '*.dll' |
+                       Where-Object {
+                         $_.FullName -match '\Release\' -and
+                         $_.FullName -notmatch 'vcpkg_installed|cargo'
+                       }
+          if ($ownDlls) {
+            Copy-Item $ownDlls.FullName $binDir -Force
+            Write-Host "own libraries: $($ownDlls.Name -join ', ')"
+          }
+
           # Native media/codec DLLs come from the dynamic triplet's installed tree.
           $vcpkgBin = Get-ChildItem -Path 'build/lite' -Recurse -Depth 4 -Directory -Filter 'bin' |
                         Where-Object { Test-Path (Join-Path $_.FullName 'avcodec*.dll') } |
